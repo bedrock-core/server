@@ -29,6 +29,8 @@ interface Publication {
   readonly generation: number;
   revision: number;
   value: unknown;
+  read?: () => unknown;
+  requested?: boolean;
 }
 
 interface Watch {
@@ -52,6 +54,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export class Replication {
   private readonly _publications = new Map<string, Publication>();
   private readonly _generations = new Map<string, number>();
+  private readonly _sources = new Map<string, { generation: number; read: (suffix: string) => unknown; requested: Set<string> }>();
   private readonly _watches = new Map<string, Watch>();
   private _release: Unsubscribe | undefined;
   private _clock = 0;
@@ -88,6 +91,42 @@ export class Replication {
         this._sendSnapshot(key);
       },
     };
+  }
+
+  /** Offer an immutable snapshot on request, without copying or broadcasting unused data. */
+  serve(key: string, read: () => unknown): { stop(): void } {
+    if (this._publications.has(key)) { throw new Error('replica \'' + key + '\' is already published'); }
+
+    const publication: Publication = { generation: ++this._clock, revision: 0, value: undefined, read };
+
+    this._publications.set(key, publication);
+    this._generations.set(key, publication.generation);
+
+    return { stop: (): void => {
+      if (this._publications.get(key) !== publication) { return; }
+
+      this._publications.delete(key);
+      this._generations.set(key, ++this._clock);
+
+      if (publication.requested) { this._sendSnapshot(key); }
+    } };
+  }
+
+  /** Serve independently requested records under an immutable source prefix. */
+  servePrefix(prefix: string, read: (suffix: string) => unknown): { stop(): void } {
+    if (!prefix || this._sources.has(prefix)) { throw new Error('invalid or duplicate replica source prefix'); }
+
+    const source = { generation: ++this._clock, read, requested: new Set<string>() };
+
+    this._sources.set(prefix, source);
+
+    return { stop: (): void => {
+      if (this._sources.get(prefix) !== source) { return; }
+
+      this._sources.delete(prefix);
+
+      for (const key of source.requested) { this._generations.set(key, ++this._clock); this._sendSnapshot(key); }
+    } };
   }
 
   /** Watch one remote instance and key. Shared watches request once; each returned handle must be stopped. */
@@ -145,16 +184,30 @@ export class Replication {
     this._watches.clear();
     this._publications.clear();
     this._generations.clear();
+    this._sources.clear();
   }
 
   private _sendSnapshot(key: string, reader?: { id: string; instance: string; token: string }): void {
-    const publication = this._publications.get(key);
+    let publication = this._publications.get(key);
+
+    if (publication === undefined) {
+      const offered = [...this._sources].filter(([prefix]) => key.startsWith(prefix)).sort(([a], [b]) => b.length - a.length)[0];
+
+      if (offered !== undefined) {
+        const [prefix, source] = offered;
+
+        source.requested.add(key);
+        publication = { generation: source.generation, revision: 0, value: undefined, read: (): unknown => source.read(key.slice(prefix.length)) };
+      }
+    }
+
+    if (publication?.read !== undefined) { publication.requested = true; }
 
     this._bus.send({ ...(reader === undefined ? {} : { dst: reader.id }), type: MessageType.Replica, data: {
       op: 'snapshot', key, generation: publication?.generation ?? this._generations.get(key) ?? 0,
       revision: publication?.revision ?? 0, present: publication !== undefined,
       ...(reader === undefined ? {} : { target: reader.instance, token: reader.token }),
-      ...(publication === undefined ? {} : { value: publication.value }),
+      ...(publication === undefined ? {} : { value: publication.read === undefined ? publication.value : publication.read() }),
     } });
   }
 
