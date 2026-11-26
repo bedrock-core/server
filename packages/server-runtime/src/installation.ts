@@ -3,6 +3,24 @@ import type { Runtime } from './runtime';
 import type { Registries } from './registries/registry';
 
 const registries = new WeakMap<Runtime, Registries>();
+const generated = new Map<string, Map<string, Declaration<unknown>>>();
+
+/** @internal Register a Builder-generated library installation for its owning pack. */
+export function registerGeneratedInstallation(namespace: string, key: string, declaration: Declaration<unknown>): void {
+  let owned = generated.get(namespace);
+
+  if (owned === undefined) {
+    owned = new Map();
+    generated.set(namespace, owned);
+  }
+
+  owned.set(key, declaration);
+}
+
+/** @internal Resolve the generated libraries before installing authored declarations. */
+export function generatedInstallations(namespace: string): Iterable<Declaration<unknown>> {
+  return generated.get(namespace)?.values() ?? [];
+}
 
 /** @internal Attach library installation to the registered Runtime's private registry storage. */
 export function attachRegistry(runtime: Runtime, registry: Registries): void {

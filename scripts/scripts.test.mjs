@@ -46,7 +46,7 @@ test('cleanup removes regenerated files throughout the project without following
   const outside = temporary(t);
 
   write(root, 'scripts/clean.mjs', fs.readFileSync(path.join(repoRoot, 'scripts/clean.mjs'), 'utf8'));
-  const removed = ['node_modules/cache.txt', 'packages/a/dist/output.js', 'packages/test-fixtures/main/build/output.js',
+  const removed = ['node_modules/cache.txt', 'packages/a/dist/output.js', 'packages/test-fixtures/build/test/output.js',
     'packages/a/coverage/report.json', '.cache/temporary.txt', '.bedrock-core/report.json',
     '.bds/cache/archive.zip', '.bds/schema/bds-runner.json', '.bds/server/1.2.3/bedrock_server.exe', '.bds/logs/test.log'];
   const preserved = ['src/source.ts', 'package.json', '.github/workflows/ci.yml', '.git/objects/build/metadata'];

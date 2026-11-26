@@ -1,0 +1,26 @@
+{
+  "format_version": 3,
+  "namespace": "capability_c",
+  "header": {
+    "name": "Capability runtime c",
+    "description": "@bedrock-core capability acceptance",
+    "uuid": "874018f0-4ddd-4587-af39-8c4550000003",
+    "version": "1.0.0",
+    "min_engine_version": "1.26.50"
+  },
+  "modules": [
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "874018f0-4ddd-4587-af39-8c4550000013",
+      "version": "1.0.0",
+      "entry": "scripts/main.ts"
+    }
+  ],
+  "dependencies": [
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.10.0"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "format_version": 3,
+  "namespace": "cap_probe_c",
+  "header": {
+    "name": "Capability probe c",
+    "description": "@bedrock-core capability feasibility fixture",
+    "uuid": "8ad6c914-b168-4d82-a543-7fcbf7ee0113",
+    "version": "1.0.0",
+    "min_engine_version": "1.26.50"
+  },
+  "modules": [
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "fc145971-4e11-405c-8ea3-8744388d0113",
+      "version": "1.0.0",
+      "entry": "scripts/main.ts"
+    }
+  ],
+  "dependencies": [
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.10.0"
+    }
+  ]
+}

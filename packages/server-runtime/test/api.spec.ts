@@ -72,6 +72,7 @@ vi.mock('@minecraft/server', () => ({
 // Persistence is unrelated to the public API boundary.
 
 const { Runtime, core } = await import('../src/runtime');
+const { capability } = await import('../src/capabilities');
 const { createApiModule, provideApiModule } = await import('../src/api');
 const { defineApiDeclaration, defineApiModule, registerModule } = await import('../src/api/declaration');
 const { createClientApiModule, stopApiClient } = await import('../src/api/client');
@@ -235,6 +236,25 @@ afterEach(async () => {
 });
 
 describe('public package peers over the Runtime transport', () => {
+  it('installs reusable capability declarations with independent Runtime lifetimes', () => {
+    const number = (value: unknown): value is number => typeof value === 'number';
+    const declaration = capability({
+      id: 'fixture:lifetime', contract: 1, profile: 'number',
+      accept: { command: number, checkpoint: number, snapshot: number, result: number },
+    });
+    const first = runtime();
+    const second = runtime();
+    const a = first.register({ manifest: manifest('capability_first'), counter: declaration }).counter;
+    const b = second.register({ manifest: manifest('capability_second'), counter: declaration }).counter;
+
+    expect(a).not.toBe(b);
+    expect(first.uninstall(declaration)).toBe(true);
+    expect(a.status.get()).toBe('stopped');
+    expect(b.status.get()).not.toBe('stopped');
+    second.stop();
+    expect(b.status.get()).toBe('stopped');
+  });
+
   it('returns its existing identity with shared read-only declaration accessors', () => {
     const owner = runtime();
     const value = { find: (id: string): string => id };

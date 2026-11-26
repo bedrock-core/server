@@ -16,6 +16,9 @@ export type { Declared, RegisterOptions } from './runtime';
  */
 export interface RuntimeServices {}
 
+export { bindCapabilityWorker, capability, defineCapabilityWorker } from './capabilities';
+export type * from './capabilities';
+
 export type { Declaration, Installation, InstallationLifetime } from './library';
 export type { Codec } from './api/types';
 export { registerModule, type ModuleDeclaration } from './api/declaration';

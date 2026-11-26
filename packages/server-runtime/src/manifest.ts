@@ -35,6 +35,7 @@ export interface AddonManifest {
     readonly version?: string;
     /** Minecraft scripting API or installed addon package; Builder resolves its native requirement. */
     readonly module_name?: string;
+    readonly optional?: boolean;
   }[];
   readonly optionalDependencies?: AddonManifest['dependencies'];
   readonly metadata?: {
@@ -49,16 +50,6 @@ export interface AddonManifest {
     readonly folder_name: string;
     readonly name: string;
     readonly memory_performance_tier: number;
-  }[];
-  readonly settings?: readonly {
-    readonly type: string;
-    readonly text: string;
-    readonly name?: string;
-    readonly default?: boolean | number | string;
-    readonly options?: readonly { readonly name: string; readonly text: string }[];
-    readonly min?: number;
-    readonly max?: number;
-    readonly step?: number;
   }[];
   readonly has_education_metadata?: boolean;
   readonly thumbnail?: string;

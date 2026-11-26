@@ -165,6 +165,11 @@ export class AddonRegistry extends Registry<RegisteredAddon, readonly Registered
     return true;
   }
 
+  /** Wait for the running addon that owns a namespaced service. */
+  whenRegistered(id: string, timeoutTicks = 100): Promise<RegisteredAddon> {
+    return this._when(id, undefined, undefined, timeoutTicks);
+  }
+
   /** Wait for a registered addon's public export, bounded by ticks and this registry's lifetime. */
   whenApi(id: string, module: string, timeoutTicks = 100): Promise<RegisteredAddon> {
     return this._when(id, module, undefined, timeoutTicks);

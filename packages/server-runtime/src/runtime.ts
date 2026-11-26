@@ -14,13 +14,14 @@
  */
 import { SyncNode } from '@bedrock-core/sync';
 import type { RuntimeServices } from './index';
-import { attachRegistry, detachRegistry, InstallationScope, isDeclaration } from './installation';
+import { attachRegistry, detachRegistry, generatedInstallations, InstallationScope, isDeclaration } from './installation';
 import type { Declaration } from './library';
 import { type AddonManifest, RUNTIME_VERSION, validateManifest } from './manifest';
 import { AddonRegistry } from './registries/addons';
 import { createBindings, defaultBindings, type Bindings } from './api/bindings';
 import { RuntimeApi } from './api/runtime';
 import { Registries } from './registries/registry';
+import { CapabilityRegistry } from './capabilities/registry';
 
 /**
  * Everything an addon declares when it registers: the identity `manifest`, plus one field per
@@ -52,6 +53,7 @@ type RegisterFields<O, R> = { [K in Exclude<keyof O & keyof R, 'manifest'>]: nev
 /** An addon's handle to the framework; `core` is the one a pack uses. */
 export class Runtime {
   private readonly _api: RuntimeApi;
+  private _capabilities: CapabilityRegistry | undefined;
   private _node: SyncNode | undefined;
   private _addons: AddonRegistry | undefined;
   private _registries: Registries | undefined;
@@ -96,6 +98,13 @@ export class Runtime {
     return this._require(this._addons, 'registry');
   }
 
+  /** Compatible shared services and one aggregate local tick budget. */
+  get capabilities(): CapabilityRegistry {
+    this._capabilities ??= new CapabilityRegistry(this._require(this._node, 'node'), this.registry);
+
+    return this._capabilities;
+  }
+
   /**
    * Declare this addon and bring it online. Call exactly once. Throws on an invalid manifest
    * or a second registration. No separate start step is needed.
@@ -136,6 +145,8 @@ export class Runtime {
       registry.start();
       this._registries.start();
       this._api.start(node, registry);
+
+      for (const declaration of generatedInstallations(namespace)) { this.install(declaration); }
 
       for (const [key, value] of Object.entries(options)) {
         if (key === 'manifest' || !isDeclaration(value)) { continue; }
@@ -239,6 +250,8 @@ export class Runtime {
       stop(() => this._releaseInstallation(lifetime));
     }
 
+    stop(() => this._capabilities?.stop());
+    this._capabilities = undefined;
     detachRegistry(this);
     stop(() => this._registries?.stop());
     stop(() => this._addons?.stop());
