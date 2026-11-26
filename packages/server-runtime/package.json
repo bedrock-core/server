@@ -22,6 +22,14 @@
 	"repository": "github:bedrock-core/server",
 	"type": "module",
 	"exports": {
+		"./loot": {
+			"types": "./src/loot/index.ts",
+			"import": "./src/loot/index.ts"
+		},
+		"./loot/publish": {
+			"types": "./src/loot/publish.ts",
+			"import": "./src/loot/publish.ts"
+		},
 		"./i18n": {
 			"types": "./src/i18n/index.ts",
 			"import": "./src/i18n/index.ts"
@@ -87,6 +95,12 @@
 		"vitest": "*"
 	},
 	"peerDependencies": {
+		"@bedrock-core/bedrock-types": ">=26.50.5",
 		"@minecraft/server": ">=2.9.0 || >=2.10.0-0"
+	},
+	"peerDependenciesMeta": {
+		"@bedrock-core/bedrock-types": {
+			"optional": true
+		}
 	}
 }

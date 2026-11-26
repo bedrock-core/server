@@ -1,0 +1,10 @@
+{
+  "format_version": "1.21.80",
+  "minecraft:block": {
+    "description": { "identifier": "core_fixture:guild_ore" },
+    "components": {
+      "minecraft:destructible_by_mining": { "seconds_to_destroy": 0.1 },
+      "minecraft:loot": "loot_tables/core_fixture/remote_blade.json"
+    }
+  }
+}

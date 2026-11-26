@@ -10,6 +10,8 @@ import { encodeEnvelope } from '../../sync/src/envelope';
 import { BUS_CHANNEL, MessageType } from '../../sync/src/constants';
 import { defineRegistry, registryReference, Registry, type Declaration, type Installation, type RegistryAccessor, type RegistryDefinition } from '../src/library';
 import { translations, registerTranslations, publishTranslations } from '../src/i18n';
+import { getLoot, registerLoot, type LootService } from '../src/loot';
+import { registerGeneratedPackLoot } from '../src/loot/publish';
 import { createI18n, createResourceBundle } from '@bedrock-core/i18n';
 
 const engine = vi.hoisted(() => {
@@ -43,7 +45,13 @@ function schedule(run: () => void, delay = 1, repeat = 0): number {
 vi.mock('@minecraft/server', () => ({
   Entity: engine.Entity,
   Player: engine.Player,
-  world: { getEntity: (id: string): InstanceType<typeof engine.Entity> | undefined => engine.entities.get(id) },
+  world: {
+    getEntity: (id: string): InstanceType<typeof engine.Entity> | undefined => engine.entities.get(id),
+    afterEvents: {
+      entityDie: { subscribe: vi.fn(), unsubscribe: vi.fn() },
+      playerBreakBlock: { subscribe: vi.fn(), unsubscribe: vi.fn() },
+    },
+  },
   system: {
     get currentTick(): number { return engine.tick; },
     run: (run: () => void): number => schedule(run),
@@ -87,6 +95,10 @@ declare module '@bedrock-core/server-runtime' {
     'fixture:failed': { readonly count: number };
     'fixture:nested': { readonly count: number };
   }
+}
+
+declare module '@bedrock-core/server-runtime/loot' {
+  interface LootConditionRegistry { 'loot_fixture:ready': { tag: string } }
 }
 
 class Money {
@@ -253,6 +265,59 @@ describe('public package peers over the Runtime transport', () => {
     expect(b.status.get()).not.toBe('stopped');
     second.stop();
     expect(b.status.get()).toBe('stopped');
+  it('installs loot handlers alongside discovered tables and releases only the withdrawn declaration', () => {
+    const owner = runtime();
+    const ready = vi.fn(() => true);
+    const gate = { condition: 'loot_fixture:ready', tag: 'reward' };
+    const table = { id: 'loot_fixture:found', pools: [{ conditions: [gate], entries: [] }] };
+    const handlers = registerLoot({ conditions: { 'loot_fixture:ready': ready } });
+
+    registerGeneratedPackLoot('loot_fixture', JSON.stringify({ tables: [table] }));
+    expect(getLoot(owner)).toBeUndefined();
+    const { loot } = owner.register({ manifest: manifest('loot_fixture'), loot: handlers });
+
+    expect(loot).toBe(getLoot(owner));
+    expect(loot.roll(table.id)).toEqual([]);
+    expect(ready).toHaveBeenCalledWith(gate, {});
+    const extra = registerLoot({ local: { tables: [{ id: 'loot_fixture:private', pools: [] }] } });
+
+    owner.install(extra);
+    expect(loot.roll('loot_fixture:private')).toEqual([]);
+    owner.uninstall(handlers);
+    expect(owner).not.toHaveProperty('loot');
+    expect(() => loot.roll(table.id)).toThrow('unknown loot condition loot_fixture:ready');
+    expect(loot.roll('loot_fixture:private')).toEqual([]);
+    owner.uninstall(extra);
+    expect(() => loot.roll('loot_fixture:private')).toThrow('missing loot reference');
+  });
+
+  it('requires the document owner to declare foreign handlers on script-authored rolls', async () => {
+    const provider = runtime();
+    const ready = vi.fn(() => true);
+    const gate = { condition: 'loot_fixture:ready', tag: 'reward' } as const;
+
+    provider.register({ manifest: manifest('loot_fixture'), loot: registerLoot({ conditions: { 'loot_fixture:ready': ready } }) });
+    const dependency = { namespace: 'loot_fixture', uuid: '709c17ee-648d-41d6-8836-1f4373c50511', version: '1.0.0' };
+
+    const consumer = (namespace: string, required: boolean): LootService => {
+      const manifestData = { ...manifest(namespace), [required ? 'dependencies' : 'optionalDependencies']: [dependency] };
+      const table = { id: namespace + ':reward', pools: [{ conditions: [gate], entries: [] }] };
+
+      return runtime().register({ manifest: manifestData, loot: registerLoot({ local: { tables: [table] } }) }).loot;
+    };
+
+    const allowed = consumer('loot_allowed', true);
+    const optional = consumer('loot_optional', false);
+
+    await ticks();
+    await expect(optional.rollAsync('loot_optional:reward')).rejects.toThrow('requires \'loot_fixture\'');
+    expect(() => allowed.roll('loot_allowed:reward')).toThrow('rollAsync');
+    expect(ready).not.toHaveBeenCalled();
+    const rolled = allowed.rollAsync('loot_allowed:reward');
+
+    await ticks();
+    await expect(rolled).resolves.toEqual([]);
+    expect(ready).toHaveBeenCalledTimes(1);
   });
 
   it('returns its existing identity with shared read-only declaration accessors', () => {

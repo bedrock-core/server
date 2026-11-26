@@ -1,0 +1,9 @@
+{
+  "id": "core_fixture_peer:signed",
+  "pools": [{
+    "rolls": 1, "entries": [{
+      "type": "item", "name": "minecraft:book",
+      "functions": [{ "function": "core_fixture_peer:stamp", "label": "Peer book" }]
+    }]
+  }]
+}

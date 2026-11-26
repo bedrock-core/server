@@ -266,7 +266,11 @@ __metadata:
     typescript-eslint: "npm:*"
     vitest: "npm:*"
   peerDependencies:
+    "@bedrock-core/bedrock-types": ">=26.50.5"
     "@minecraft/server": ">=2.9.0 || >=2.10.0-0"
+  peerDependenciesMeta:
+    "@bedrock-core/bedrock-types":
+      optional: true
   languageName: unknown
   linkType: soft
 

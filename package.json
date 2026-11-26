@@ -74,6 +74,7 @@
 		"test:scripts": "node --test scripts/*.test.mjs",
 		"bench": "yarn workspace @bedrock-core/sync run bench",
 		"test:mc": "yarn workspace @bedrock-core/server-test-fixtures build:test && bc-bds run --packs packages/test-fixtures/build/test --tag core --expect-registered 27",
+		"test:mc:loot": "yarn workspace @bedrock-core/server-test-fixtures build:test && bc-bds run --packs packages/test-fixtures/build/test --tag core_loot --expect-registered 4",
 		"test:mc:bench": "yarn workspace @bedrock-core/server-test-fixtures build:test && bc-bds run --packs packages/test-fixtures/build/test --tag bench --expect-registered 9 --idle 120 && node scripts/bench-report.mjs",
 		"bench:report": "node scripts/bench-report.mjs",
 		"test:capabilities": "node node_modules/vitest/vitest.mjs run --root packages/server-runtime --config vitest.config.ts test/capabilities.spec.ts && node node_modules/typescript/bin/tsc -p packages/test-fixtures",

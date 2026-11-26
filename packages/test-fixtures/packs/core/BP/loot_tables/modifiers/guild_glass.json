@@ -1,0 +1,12 @@
+{
+  "id": "core_fixture:guild_glass",
+  "target": { "source": "block_break", "block": "minecraft:glass" },
+  "conditions": [{ "condition": "core_fixture_peer:allowed", "enabled": true, "toolLabel": "Glass cutter" }],
+  "pools": [{
+    "rolls": 1,
+    "entries": [{
+      "type": "item", "name": "minecraft:emerald",
+      "functions": [{ "function": "core_fixture_peer:stamp", "label": "Guild credit" }]
+    }]
+  }]
+}

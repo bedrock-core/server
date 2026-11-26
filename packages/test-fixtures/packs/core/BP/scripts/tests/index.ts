@@ -23,6 +23,7 @@ import { type Test, register } from '@minecraft/server-gametest';
 import './bench';
 import './bench-shared';
 import './db';
+import './loot';
 import './sync';
 
 const STRUCTURE = 'core:empty';

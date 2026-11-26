@@ -1,0 +1,21 @@
+{
+  "pools": [
+    {
+      "rolls": 1,
+      "conditions": [{ "condition": "core_fixture_peer:allowed", "enabled": true }],
+      "entries": [{
+        "type": "item", "name": "minecraft:iron_sword",
+        "functions": [
+          { "function": "specific_enchants", "enchants": [{ "id": "sharpness", "level": 2 }] },
+          { "function": "set_damage", "damage": 0.5 },
+          { "function": "set_lore", "lore": ["Forged"] },
+          { "function": "core_fixture_peer:stamp", "label": "Guild issue" }
+        ]
+      }]
+    },
+    {
+      "rolls": 1, "conditions": [{ "condition": "core_fixture_peer:allowed", "enabled": false }],
+      "entries": [{ "type": "item", "name": "minecraft:diamond" }]
+    }
+  ]
+}

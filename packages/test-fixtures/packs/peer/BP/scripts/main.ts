@@ -3,12 +3,31 @@
  * discovery, built-in publication, structured values and requests split across wire messages.
  */
 import { core } from '@bedrock-core/server-runtime';
+import { registerLoot } from '@bedrock-core/server-runtime/loot';
 import { createI18n, createResourceBundle } from '@bedrock-core/i18n';
 import { PEER_ECHO_MODULE, peerEchoShape, type StructuredPayload } from './contract';
 import manifest from '../manifest.json';
 
 createI18n(createResourceBundle('core_fixture_peer', { en_US: { builtin: 'published without a translation reader' } }));
-core.register({ manifest });
+declare module '@bedrock-core/server-runtime/loot' {
+  interface LootConditionRegistry { 'core_fixture_peer:allowed': { enabled: boolean; toolLabel?: string } }
+  interface LootFunctionRegistry { 'core_fixture_peer:stamp': { label: string } }
+}
+
+core.register({ manifest, loot: registerLoot({
+  conditions: {
+    'core_fixture_peer:allowed': ({ enabled, toolLabel }, context) => enabled && context.dimension === 'minecraft:overworld'
+      && (toolLabel === undefined || (context.tool?.nameTag === toolLabel && context.tool.getComponent('durability')?.damage === 13)),
+  },
+  functions: {
+    'core_fixture_peer:stamp': ({ label }, item) => {
+      item.nameTag = label;
+      item.setLore([...item.getLore(), 'Stamped by the peer']);
+
+      return item;
+    },
+  },
+}) });
 
 /** The same checksum the caller computes, over what this realm reassembled. */
 function checksum(value: unknown): number {

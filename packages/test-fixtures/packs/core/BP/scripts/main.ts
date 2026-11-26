@@ -8,8 +8,9 @@ import { blockCleanup } from '@bedrock-core/db/minecraft';
 import { core } from '@bedrock-core/server-runtime';
 import manifest from '../manifest.json';
 import { database } from './database';
+import { miningLoot } from './mining-loot';
 
-core.register({ manifest });
+core.register({ manifest, loot: miningLoot });
 
 // `blocks/db_probe.json` names this component, and the engine removes a block type whose custom
 // component nobody registered — so this ships with the pack rather than with the tests. It keeps
