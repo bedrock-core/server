@@ -1,0 +1,6 @@
+{
+  "id": "core_fixture:subject_drop",
+  "target": { "source": "entity_drop", "entity": { "has_component": "minecraft:is_chested" } },
+  "conditions": [{ "condition": "is_baby" }],
+  "pools": [{ "entries": [{ "type": "item", "name": "minecraft:paper", "functions": [{ "function": "set_name", "name": "Baby gift" }] }] }]
+}

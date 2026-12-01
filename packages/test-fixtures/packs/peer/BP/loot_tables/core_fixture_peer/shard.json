@@ -4,7 +4,10 @@
     "entries": [{
       "type": "item",
       "name": "minecraft:amethyst_shard",
-      "functions": [{ "function": "set_name", "name": "Peer shard" }]
+      "functions": [
+        { "function": "minecraft:set_name", "name": "Peer shard" },
+        { "function": "set_name", "name": "Missed condition", "conditions": [{ "condition": "minecraft:random_chance", "chance": 0 }] }
+      ]
     }]
   }]
 }

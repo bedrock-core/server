@@ -1,0 +1,7 @@
+{
+  "format_version": "1.26.50",
+  "minecraft:item": {
+    "description": { "identifier": "core_fixture_peer:focus_crystal" },
+    "components": { "minecraft:icon": "amethyst_shard", "core_fixture_peer:focus": {} }
+  }
+}

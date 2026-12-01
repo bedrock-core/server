@@ -1,14 +1,17 @@
 import { expect, it, vi } from 'vitest';
-import { ItemStack } from '@minecraft/server';
+import { ItemStack, type RawMessage } from '@minecraft/server';
 import { applyDropRules, compileLoot, lootMark, matchEntityRules, recoverLootItem } from '../src/loot/compile';
-import type { LootContext } from '../src/loot/data';
+import type { LootContext, LootRecord } from '../src/loot/data';
 import { matchTool } from '../src/loot/tool';
+import { bonusFormula } from '../src/loot/numbers';
+import { componentReader } from '../src/loot/components';
+import { RuleIndex } from '../src/loot/rule-index';
 
 vi.mock('@minecraft/server', () => {
   class Stack {
     readonly maxAmount = 64;
     nameTag?: string;
-    lore: string[] = [];
+    lore: (string | RawMessage)[] = [];
 
     constructor(readonly typeId: string, public amount = 1) {}
 
@@ -16,14 +19,223 @@ vi.mock('@minecraft/server', () => {
       return Object.assign(new Stack(this.typeId, this.amount), { nameTag: this.nameTag, lore: [...this.lore] });
     }
 
-    getLore(): string[] { return this.lore; }
-    setLore(lines: string[]): void { this.lore = lines; }
+    isStackableWith(other: Stack): boolean {
+      return this.typeId === other.typeId && this.nameTag === other.nameTag && JSON.stringify(this.lore) === JSON.stringify(other.lore);
+    }
+
+    getComponent(): undefined { return undefined; }
+    hasComponent(id: string): boolean {
+      return (this.typeId === 'test:focus' && id === 'other:mark') || (this.typeId === 'minecraft:iron_pickaxe' && id === 'minecraft:durability');
+    }
+
+    getCanDestroy(): string[] { return []; }
+    getCanPlaceOn(): string[] { return []; }
+    getLore(): string[] { return this.lore.map(line => typeof line === 'string' ? line : JSON.stringify({ rawtext: [line] }) + '\n'); }
+    getRawLore(): RawMessage[] { return this.lore.map(line => typeof line === 'string' ? { text: line } : line); }
+    setLore(lines: (string | RawMessage)[]): void { this.lore = lines; }
   }
 
-  return { ItemStack: Stack, ItemTypes: { get: (id: string): string => id } };
+  return { ItemStack: Stack, ItemTypes: { get: (id: string): string => id }, TicksPerDay: 24000,
+    EntityComponentTypes: { Health: 'minecraft:health', IsBaby: 'minecraft:is_baby' },
+    ItemComponentTypes: { Durability: 'minecraft:durability' }, BlockComponentTypes: { Inventory: 'minecraft:inventory' },
+    EnchantmentTypes: { get: (id: string): { id: string } | undefined => id === 'minecraft:fortune' ? { id } : undefined },
+    world: { getDay: (): number => 3, getTimeOfDay: (): number => 13000 } };
 });
 
 const target = { source: 'entity_death', entity: 'minecraft:zombie' };
+
+it('merges matching component and type rules in priority and ID order across publishers', () => {
+  const rule = (id: string, priority: number, entity: string | { has_component: string }): LootRecord & { id: string } => ({ id, priority, target: { ...target, entity } });
+  const baby = { has_component: 'minecraft:is_baby' };
+  const health = { has_component: 'minecraft:health' };
+  const index = new RuleIndex();
+
+  for (const entry of compileLoot([
+    { modifiers: [rule('a:baby', 4, baby), rule('a:living', 0, health)] },
+    { modifiers: [rule('b:exact', 4, 'minecraft:zombie'), rule('b:first', 9, health)] },
+  ]).rules((_, error) => { throw error; })) { index.add(entry); }
+
+  const both = { 'minecraft:is_baby': true, 'minecraft:health': true };
+
+  expect(index.get('minecraft:zombie', both)?.map(value => value.id)).toEqual(['b:first', 'a:baby', 'b:exact', 'a:living']);
+  expect(index.get('other:hatchling', both)?.map(value => value.id)).toEqual(['b:first', 'a:baby', 'a:living']);
+  expect(index.get('other:adult', { ...both, 'minecraft:is_baby': false })?.map(value => value.id)).toEqual(['b:first', 'a:living']);
+  expect(index.get('minecraft:zombie')?.map(value => value.id)).toEqual(['b:exact']);
+});
+
+it('reads each requested event component once and excludes handler payloads, other subjects and unsupported entity filters', () => {
+  const component = (target: string, component: string): LootRecord => ({ condition: 'core:has_component', target, component });
+  const read = componentReader([{ modifiers: [{ id: 'a:rule', target: { source: 'block_break', block: { has_component: 'other:charged' } },
+    conditions: [component('this', 'minecraft:health'), component('block', 'other:charged'), component('attacker', 'minecraft:damage_sensor'),
+      { condition: 'a:opaque', data: component('this', 'minecraft:is_baby') }] }],
+  predicates: [{ id: 'a:is_baby', conditions: [{ condition: 'core:not', term: component('attacker', 'minecraft:is_baby') }] }] }]);
+  const subject = { hasComponent: vi.fn((id: string) => id !== 'other:charged') };
+
+  expect(read.read('this', subject)).toEqual({ 'minecraft:health': true });
+  expect(read.read('attacker', subject)).toEqual({ 'minecraft:is_baby': true });
+  expect(read.read('block', subject)).toEqual({ 'other:charged': false });
+  expect(subject.hasComponent.mock.calls.flat()).toEqual(['minecraft:health', 'minecraft:is_baby', 'other:charged']);
+});
+
+it('rejects inaccessible and uncaptured components under negation and accepts observed absence', () => {
+  const check = (component: string): LootRecord => ({ condition: 'core:not', term: { condition: 'core:has_component', target: 'this', component } });
+  const report = vi.fn();
+  const [valid] = compileLoot([{ modifiers: [
+    { id: 't:bad', target, conditions: [check('minecraft:behavior.panic')] },
+    { id: 't:bad_selector', target: { ...target, entity: { has_component: 'other:custom' } } },
+    { id: 't:valid', target, conditions: [check('minecraft:is_baby')] },
+  ] }]).rules(report);
+
+  expect(report.mock.calls.map(call => call[0])).toEqual(['t:bad', 't:bad_selector']);
+  expect(valid.matches({ entity: 't:mob' })).toBe(false);
+  expect(String(report.mock.calls.at(-1)?.[1])).toContain('was not captured');
+  expect(valid.matches({ entity: 't:mob', entityComponents: { 'minecraft:is_baby': false } })).toBe(true);
+});
+
+it('evaluates a named item predicate on the current stack after replacement and rejects it in entry selection', () => {
+  const mark = { condition: 'core:has_component', target: 'item', component: 'other:mark' };
+  const ref = { condition: 'core:ref', name: 'test:marked' };
+  const entry = { type: 'item', name: 'minecraft:stick', functions: [
+    { function: 'core:discard', conditions: [ref] }, { function: 'core:set_item', item: 'test:focus' },
+    { function: 'set_name', name: 'Marked', conditions: [ref, { condition: 'core:has_component', target: 'tool', component: 'minecraft:durability' }] },
+  ] };
+  const compiled = compileLoot([{ predicates: [{ id: 'test:marked', conditions: [{ condition: 'core:any_of', terms: [mark] }] }],
+    tables: [{ id: 'test:reward', pools: [{ entries: [entry] }] }, { id: 'test:invalid', pools: [{ entries: [{ ...entry, conditions: [ref] }] }] }] }]);
+
+  expect(compiled.roll('test:reward', { tool: new ItemStack('minecraft:iron_pickaxe') })[0].nameTag).toBe('Marked');
+  expect(compiled.roll('test:reward', {})[0].nameTag).toBeUndefined();
+  expect(() => compiled.roll('test:invalid', {})).toThrow('target \'item\' requires an item function');
+});
+
+it('migrates the selected item data onto every replacement stack and preserves the original item', async () => {
+  const source = new ItemStack('minecraft:emerald', 2);
+  const replace = (item: string): ReturnType<typeof compileLoot> => compileLoot([{ modifiers: [{ id: 'test:replace', target,
+    modify_drops: [{ match: { item: source.typeId }, functions: [{ function: 'set_count', count: 80 }, { function: 'core:set_item', item }] }],
+  }] }]);
+  const report = vi.fn();
+
+  source.nameTag = 'Guild reward';
+  source.setLore(['Issued', { translate: 'item.apple.name' }]);
+
+  for (const id of ['minecraft:lapis_lazuli', source.typeId]) {
+    const output = await applyDropRules(source, replace(id).rules(report), {});
+
+    expect(output?.map(item => [item.typeId, item.amount, item.nameTag, item.getLore(), item.getRawLore()])).toEqual(
+      [64, 16].map(amount => [id, amount, 'Guild reward', source.getLore(), source.getRawLore()]));
+  }
+
+  expect(source.amount).toBe(2);
+  expect(report).not.toHaveBeenCalled();
+});
+
+it('uses the captured tool level for chance tables and distinguishes an empty hand from an unenchanted tool for bonuses', () => {
+  const tool = Object.assign(new ItemStack('minecraft:iron_pickaxe'), {
+    getComponent: () => ({ getEnchantment: (): { level: number } => ({ level: 3 }) }),
+  });
+  const report = vi.fn();
+  const enchantment = 'minecraft:fortune';
+  const [rule] = compileLoot([{ modifiers: [{ id: 'test:bonus', target,
+    conditions: [{ condition: 'core:table_bonus', enchantment, chances: [0.25, 0.75] }],
+    pools: [{ entries: [{ type: 'item', name: 'minecraft:emerald', functions: [
+      { function: 'core:apply_bonus', enchantment, formula: 'minecraft:binomial_with_bonus_count', parameters: { extra: 2, probability: 1 } },
+    ] }] }],
+  }] }]).rules(report);
+
+  expect(rule.matches({}, () => 0.24)).toBe(true);
+  expect(rule.matches({}, () => 0.25)).toBe(false);
+  expect(rule.matches({ tool }, () => 0.74)).toBe(true);
+  expect(rule.matches({ tool }, () => 0.75)).toBe(false);
+  expect(rule.roll({})).toMatchObject([{ amount: 1 }]);
+  expect(rule.roll({ tool })).toMatchObject([{ amount: 6 }]);
+  const plain = Object.assign(new ItemStack('minecraft:stick'), { getComponent: () => undefined });
+
+  expect(rule.roll({ tool: plain })).toMatchObject([{ amount: 3 }]);
+  expect(report).not.toHaveBeenCalled();
+});
+
+it('computes ore, uniform and binomial bonuses with the selected starting count', () => {
+  const random = vi.spyOn(Math, 'random');
+  const ore = bonusFormula('minecraft:ore_drops', undefined);
+  const uniform = bonusFormula('minecraft:uniform_bonus_count', { bonusMultiplier: 2 });
+  const binomial = bonusFormula('minecraft:binomial_with_bonus_count', { extra: 1, probability: 0.5 });
+
+  try {
+    random.mockReturnValue(0);
+    expect(ore(3, 2)).toBe(3);
+    expect(uniform(3, 2)).toBe(3);
+    expect(binomial(3, 2)).toBe(6);
+    random.mockReturnValue(0.999);
+    expect(ore(3, 2)).toBe(9);
+    expect(uniform(3, 2)).toBe(7);
+    expect(binomial(3, 2)).toBe(3);
+  } finally { random.mockRestore(); }
+});
+
+it('checks the selected output and its logical count before splitting physical stacks', async () => {
+  const item = 'minecraft:emerald';
+  const input = new ItemStack(item);
+  const compiled = compileLoot([{ modifiers: [{ id: 'test:filter', target, modify_drops: [{ match: { item }, functions: [
+    { function: 'set_count', count: 100 }, { function: 'core:limit_count', limit: { max: 80 } },
+    { function: 'core:filtered', item_filter: { item, count: 80 }, on_pass: [
+      { function: 'core:filtered', item_filter: { item: 'minecraft:stick' }, on_pass: { function: 'core:discard' },
+        on_fail: { function: 'core:copy_name', source: 'attacker' } },
+    ], on_fail: { function: 'core:discard' } },
+  ] }] }] }]);
+  const result = await applyDropRules(input, compiled.rules((_, error) => { throw error; }), { tool: new ItemStack('minecraft:stick'), killerName: 'Scout' });
+
+  expect(result?.map(stack => [stack.amount, stack.nameTag])).toEqual([[64, 'Scout'], [16, 'Scout']]);
+  expect(input.nameTag).toBeUndefined();
+  expect(input.amount).toBe(1);
+});
+
+it('matches inclusive clock and actor score bounds while distinguishing absent scores from zero', () => {
+  const report = vi.fn();
+  const [rule] = compileLoot([{ modifiers: [{ id: 'test:scores', target, conditions: [
+    { condition: 'core:time_check', clock: 'minecraft:overworld', period: 24000, value: 13000 },
+    { condition: 'core:time_check', value: { min: 85000, max: 85000 } },
+    { condition: 'core:entity_scores', entity: 'attacker', scores: { rank: { max: 0 }, hunts: { min: 3 } } },
+  ] }] }]).rules(report);
+  const context = { killer: 'minecraft:player', entityScores: { rank: 0, hunts: 4 } };
+
+  expect(rule.matches(context)).toBe(false);
+  expect(rule.matches({ ...context, killerScores: { hunts: 4 } })).toBe(false);
+  expect(rule.matches({ ...context, killerScores: { rank: 0, hunts: 2 } })).toBe(false);
+  expect(rule.matches({ ...context, killerScores: { rank: 0, hunts: 3 } })).toBe(true);
+  expect(report).not.toHaveBeenCalled();
+});
+
+it('clamps integer limits to the quantity model and respects explicit callback replacements', async () => {
+  const original = new ItemStack('minecraft:emerald', 2);
+  const limits = [0, { min: 70 }, { min: 300 }, { max: 500 }];
+  const rules = compileLoot([{ modifiers: limits.map((limit, index) => ({
+    id: 'test:clamp' + index, target, modify_drops: [{ match: { item: original.typeId }, functions: [{ function: 'core:limit_count', limit }] }],
+  })) }]).rules((_, error) => { throw error; });
+
+  expect(await applyDropRules(original, [rules[0]], {})).toEqual([]);
+  expect((await applyDropRules(original, [rules[1]], {}))?.map(item => item.amount)).toEqual([64, 6]);
+  expect((await applyDropRules(original, [rules[2]], {}))?.map(item => item.amount)).toEqual([64, 64, 64, 63]);
+  expect(await applyDropRules(original, [rules[3]], {})).toBeUndefined();
+  const replaced = compileLoot([{ tables: [{ id: 'test:reward', pools: [{ entries: [{ type: 'item', name: original.typeId,
+    functions: [{ function: 'set_count', count: 100 }, { function: 'test:replace' }] }] }] }] }], {
+    functions: { 'test:replace': () => (): ItemStack => new ItemStack('minecraft:bone', 3) },
+  });
+
+  expect(replaced.roll('test:reward', {})).toMatchObject([{ typeId: 'minecraft:bone', amount: 3 }]);
+});
+
+it('rejects unsupported clocks, invalid chances and unsupported filters without applying those rules', () => {
+  const report = vi.fn();
+  const modifiers = [
+    { id: 'test:clock', target, conditions: [{ condition: 'core:time_check', clock: 'test:moon', value: 0 }] },
+    { id: 'test:chances', target, conditions: [{ condition: 'core:table_bonus', enchantment: 'minecraft:fortune', chances: [] }] },
+    { id: 'test:filter', target, modify_drops: [{ match: { item: 'minecraft:stick' }, functions: [
+      { function: 'core:filtered', item_filter: { components: { custom_data: true } }, on_pass: { function: 'core:discard' } },
+    ] }] },
+  ];
+
+  expect(compileLoot([{ modifiers }]).rules(report)).toEqual([]);
+  expect(report.mock.calls.map(([id]) => id)).toEqual(['test:clock', 'test:chances', 'test:filter']);
+});
 
 it('resolves native equipment across addons and rejects missing, scripted or cyclic tables without disabling other rules', () => {
   const report = vi.fn();
@@ -77,7 +289,7 @@ it('matches a mined block against its original state, breaker and tool and rejec
 
   const context = { blockStates: { growth: 7 }, entityTags: ['farmer'] };
 
-  expect(rule.targetId).toBe('minecraft:wheat');
+  expect(rule.target).toBe('minecraft:wheat');
   expect(rule.matches(context)).toBe(true);
   expect(rule.matches({ ...context, tool })).toBe(false);
   expect(rule.matches({ ...context, blockStates: { growth: 6 } })).toBe(false);
@@ -117,6 +329,18 @@ it('agrees on chance-gated entity modifiers in separate script realms', async ()
 
   expect(new Set(first).size).toBe(2);
   expect(await simulate()).toEqual(first);
+});
+
+it('uses the captured mob age for nested entity conditions and reports a missing subject', () => {
+  const report = vi.fn();
+  const [adult] = compileLoot([{ modifiers: [{ id: 'guild:adult', target, conditions: [
+    { condition: 'core:not', term: { condition: 'minecraft:is_baby' } },
+  ] }] }]).rules(report);
+
+  expect(adult.matches({ isBaby: false })).toBe(true);
+  expect(adult.matches({ isBaby: true })).toBe(false);
+  expect(adult.matches({ entity: 'minecraft:zombie' })).toBe(false);
+  expect(report).toHaveBeenCalledWith('guild:adult', expect.objectContaining({ message: 'is_baby requires the original mob' }));
 });
 
 it('composes ordered native drop changes and skips only rules with absent dependencies', () => {

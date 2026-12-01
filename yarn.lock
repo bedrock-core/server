@@ -71,6 +71,12 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@bedrock-core/bedrock-types@portal:../builder/packages/bedrock-types::locator=%40bedrock-core%2Fserver%40workspace%3A.":
+  version: 0.0.0-use.local
+  resolution: "@bedrock-core/bedrock-types@portal:../builder/packages/bedrock-types::locator=%40bedrock-core%2Fserver%40workspace%3A."
+  languageName: node
+  linkType: soft
+
 "@bedrock-core/builder-bundler@npm:0.2.0":
   version: 0.2.0
   resolution: "@bedrock-core/builder-bundler@npm:0.2.0"
@@ -256,6 +262,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@bedrock-core/server-runtime@workspace:packages/server-runtime"
   dependencies:
+    "@bedrock-core/bedrock-types": "npm:~26.50.5"
     "@bedrock-core/i18n": "workspace:^"
     "@bedrock-core/observable": "workspace:^"
     "@bedrock-core/sync": "workspace:^"
@@ -266,11 +273,7 @@ __metadata:
     typescript-eslint: "npm:*"
     vitest: "npm:*"
   peerDependencies:
-    "@bedrock-core/bedrock-types": ">=26.50.5"
     "@minecraft/server": ">=2.9.0 || >=2.10.0-0"
-  peerDependenciesMeta:
-    "@bedrock-core/bedrock-types":
-      optional: true
   languageName: unknown
   linkType: soft
 

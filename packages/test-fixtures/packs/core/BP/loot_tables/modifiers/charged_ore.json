@@ -1,0 +1,17 @@
+{
+  "id": "core_fixture:charged_ore",
+  "target": { "source": "block_break", "block": { "has_component": "core_fixture_peer:charged" } },
+  "conditions": [
+    { "condition": "core:has_component", "target": "this", "component": "minecraft:health" },
+    { "condition": "core:has_component", "target": "block", "component": "core_fixture_peer:charged" },
+    { "condition": "core:has_component", "target": "tool", "component": "minecraft:durability" }
+  ],
+  "pools": [{ "entries": [{ "type": "item", "name": "minecraft:stick", "functions": [
+    { "function": "core:discard", "conditions": [{ "condition": "core:has_component", "target": "item", "component": "core_fixture_peer:focus" }] },
+    { "function": "core:set_item", "item": "core_fixture_peer:focus_crystal" },
+    { "function": "set_name", "name": "Charged shard", "conditions": [
+      { "condition": "core:has_component", "target": "item", "component": "core_fixture_peer:focus" },
+      { "condition": "core:not", "term": { "condition": "core:has_component", "target": "item", "component": "minecraft:durability" } }
+    ] }
+  ] }] }]
+}

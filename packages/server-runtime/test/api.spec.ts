@@ -47,6 +47,7 @@ vi.mock('@minecraft/server', () => ({
   Player: engine.Player,
   world: {
     getEntity: (id: string): InstanceType<typeof engine.Entity> | undefined => engine.entities.get(id),
+    beforeEvents: { playerBreakBlock: { subscribe: vi.fn(), unsubscribe: vi.fn() } },
     afterEvents: {
       entityDie: { subscribe: vi.fn(), unsubscribe: vi.fn() },
       playerBreakBlock: { subscribe: vi.fn(), unsubscribe: vi.fn() },
@@ -265,6 +266,8 @@ describe('public package peers over the Runtime transport', () => {
     expect(b.status.get()).not.toBe('stopped');
     second.stop();
     expect(b.status.get()).toBe('stopped');
+  });
+
   it('installs loot handlers alongside discovered tables and releases only the withdrawn declaration', () => {
     const owner = runtime();
     const ready = vi.fn(() => true);

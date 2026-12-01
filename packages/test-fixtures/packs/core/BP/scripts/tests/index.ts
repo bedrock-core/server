@@ -24,6 +24,8 @@ import './bench';
 import './bench-shared';
 import './db';
 import './loot';
+import './loot-components';
+import './loot-replacement';
 import './sync';
 
 const STRUCTURE = 'core:empty';

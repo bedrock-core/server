@@ -3,10 +3,16 @@
  * discovery, built-in publication, structured values and requests split across wire messages.
  */
 import { core } from '@bedrock-core/server-runtime';
+import { system } from '@minecraft/server';
 import { registerLoot } from '@bedrock-core/server-runtime/loot';
 import { createI18n, createResourceBundle } from '@bedrock-core/i18n';
 import { PEER_ECHO_MODULE, peerEchoShape, type StructuredPayload } from './contract';
 import manifest from '../manifest.json';
+
+system.beforeEvents.startup.subscribe(({ blockComponentRegistry, itemComponentRegistry }) => {
+  blockComponentRegistry.registerCustomComponent('core_fixture_peer:charged', {});
+  itemComponentRegistry.registerCustomComponent('core_fixture_peer:focus', {});
+});
 
 createI18n(createResourceBundle('core_fixture_peer', { en_US: { builtin: 'published without a translation reader' } }));
 declare module '@bedrock-core/server-runtime/loot' {

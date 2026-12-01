@@ -1,0 +1,20 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:entity": {
+    "description": { "identifier": "core_fixture:loot_subject", "is_spawnable": false, "is_summonable": true },
+    "components": {
+      "minecraft:health": { "value": 10, "max": 10 },
+      "minecraft:is_chested": {},
+      "minecraft:collision_box": { "width": 0.3, "height": 0.3 },
+      "minecraft:physics": { "has_gravity": false },
+      "minecraft:equipment": { "table": "loot_tables/empty.json" },
+      "minecraft:interact": { "interactions": [{ "spawn_items": { "table": "loot_tables/core_fixture_peer/shard.json" } }] },
+      "minecraft:loot": { "table": "loot_tables/core_fixture/subject.json" }
+    },
+    "component_groups": { "core_fixture:baby": { "minecraft:is_baby": {} } },
+    "events": {
+      "core_fixture:born": { "add": { "component_groups": ["core_fixture:baby"] } },
+      "core_fixture:grown": { "remove": { "component_groups": ["core_fixture:baby"] } }
+    }
+  }
+}

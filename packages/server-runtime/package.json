@@ -22,6 +22,7 @@
 	"repository": "github:bedrock-core/server",
 	"type": "module",
 	"exports": {
+		"./loot/support.json": "./src/loot/support.json",
 		"./loot": {
 			"types": "./src/loot/index.ts",
 			"import": "./src/loot/index.ts"
@@ -82,6 +83,7 @@
 		"coverage": "vitest run --coverage"
 	},
 	"dependencies": {
+		"@bedrock-core/bedrock-types": "~26.50.5",
 		"@bedrock-core/i18n": "workspace:^",
 		"@bedrock-core/observable": "workspace:^",
 		"@bedrock-core/sync": "workspace:^"
@@ -95,12 +97,6 @@
 		"vitest": "*"
 	},
 	"peerDependencies": {
-		"@bedrock-core/bedrock-types": ">=26.50.5",
 		"@minecraft/server": ">=2.9.0 || >=2.10.0-0"
-	},
-	"peerDependenciesMeta": {
-		"@bedrock-core/bedrock-types": {
-			"optional": true
-		}
 	}
 }

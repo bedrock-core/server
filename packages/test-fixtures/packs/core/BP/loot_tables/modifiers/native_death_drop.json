@@ -1,0 +1,12 @@
+{
+  "id": "core_fixture:native_death_drop",
+  "target": { "source": "entity_death", "entity": "minecraft:pig" },
+  "modify_drops": [{
+    "match": { "item": "minecraft:porkchop" },
+    "functions": [
+      { "function": "core:set_item", "item": "minecraft:lapis_lazuli" },
+      { "function": "core:copy_name", "source": "this",
+        "conditions": [{ "condition": "core:entity_scores", "entity": "this", "scores": { "bc_loot_rank": { "min": 5 } } }] }
+    ]
+  }]
+}
