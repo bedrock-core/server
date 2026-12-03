@@ -1,0 +1,23 @@
+name: Prepare Bedrock document types
+description: Generate Bedrock document types when Server resolves them from a sibling Builder checkout
+inputs:
+  server-directory:
+    description: Server checkout path relative to the workspace
+    default: server
+runs:
+  using: composite
+  steps:
+    - name: Generate the portal dependency
+      shell: bash
+      working-directory: ${{ inputs.server-directory }}
+      run: |
+        if [[ "$(node -p "require('./package.json').resolutions?.['@bedrock-core/bedrock-types']")" != 'portal:../builder/packages/bedrock-types' ]]; then
+          exit 0
+        fi
+
+        git init ../builder
+        git -C ../builder fetch --depth=1 "$GITHUB_SERVER_URL/bedrock-core/builder.git" f4790da9e492f6c12dbbff3d6abf002b49f6f21d
+        git -C ../builder checkout --detach FETCH_HEAD
+        cd ../builder
+        corepack yarn install --immutable
+        corepack yarn prepare:types

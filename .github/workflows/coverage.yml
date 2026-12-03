@@ -51,6 +51,7 @@ jobs:
           cache: yarn
           cache-dependency-path: server/yarn.lock
 
+      - uses: ./server/.github/actions/prepare-bedrock-types
       - run: yarn install --immutable
 
       - name: Measure ${{ matrix.library }} coverage

@@ -63,6 +63,12 @@ jobs:
           persist-credentials: false
       - uses: bedrock-core/.github/.github/actions/apply-minecraft-update@main
         if: needs.prepare.result == 'success'
+      - uses: bedrock-core/.github/.github/actions/setup-yarn@main
+        with:
+          lockfile: yarn.lock
+      - uses: ./.github/actions/prepare-bedrock-types
+        with:
+          server-directory: .
       - uses: bedrock-core/.github/.github/actions/setup-minecraft-compatibility@main
         id: setup
         with:
@@ -78,6 +84,11 @@ jobs:
           key: bds-${{ runner.os }}-${{ matrix.gameChannel }}-${{ matrix.gameVersion }}
       - run: yarn test:mc
         id: gametests
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && matrix.id != 'locked' }}
+        env:
+          BC_BDS_VERSION: ${{ matrix.gameVersion }}
+          BC_BDS_CHANNEL: ${{ matrix.gameChannel }}
+      - run: yarn test:mc:loot
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && matrix.id != 'locked' }}
         env:
           BC_BDS_VERSION: ${{ matrix.gameVersion }}

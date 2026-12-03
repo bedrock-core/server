@@ -49,6 +49,7 @@ jobs:
           cache: yarn
           cache-dependency-path: server/yarn.lock
 
+      - uses: ./server/.github/actions/prepare-bedrock-types
       - run: yarn install --immutable
 
       - name: Capability unit checks
@@ -71,6 +72,9 @@ jobs:
       # Both fixtures are loaded into one world for cross-pack discovery checks.
       - name: GameTests
         run: yarn test:mc
+
+      - name: Loot GameTests
+        run: yarn test:mc:loot
 
       - name: Capability GameTests
         run: yarn test:mc:capabilities
