@@ -2,7 +2,10 @@
   "id": "core_fixture:tagged_offspring",
   "target": { "source": "entity_death", "entity": { "has_component": "minecraft:is_baby" } },
   "conditions": [{ "condition": "core:entity_has_tag", "tag": "core_fixture:component_reward" }],
-  "pools": [{ "entries": [{ "type": "item", "name": "minecraft:emerald", "functions": [
-    { "function": "set_name", "name": "Offspring reward" }
+  "pools": [{ "entries": [{ "type": "alternatives", "children": [
+    { "type": "minecraft:item", "name": "minecraft:diamond", "conditions": [
+      { "condition": "core:entity_name", "target": "this", "name": "Rare offspring" }
+    ], "functions": [{ "function": "core:copy_name", "source": "this" }] },
+    { "type": "item", "name": "minecraft:emerald", "functions": [{ "function": "set_name", "name": "Offspring reward" }] }
   ] }] }]
 }

@@ -8,6 +8,8 @@
     "is_baby": {}
   },
   "componentTargets": { "this": "entity", "attacker": "entity", "block": "block", "tool": "item", "item": "item" },
+  "entityValueComponents": { "minecraft:variant": true, "minecraft:color": true },
+  "compositeEntries": { "core:alternatives": true, "core:group": true },
   "functions": {
     "set_count": { "count": true },
     "set_name": { "name": true },

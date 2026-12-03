@@ -93,17 +93,25 @@ async function offspring(test: Test): Promise<void> {
     ['core_fixture:loot_subject', 'core_fixture:born', 1],
   ] as const) {
     const mob = dimension.spawnEntity(type, spot, { spawnEvent });
+    const rare = type === 'core_fixture:loot_subject';
 
     try {
       mob.addTag('core_fixture:component_reward');
+
+      if (rare) { mob.nameTag = 'Rare offspring'; }
+
       await system.waitTicks(2);
       test.assert(mob.hasComponent('minecraft:is_baby') === Boolean(bonus), 'Spawned the requested age for ' + type);
       test.assert(mob.kill(), 'Killed the tagged ' + type);
       await system.waitTicks(24);
-      const amount = drops().map(entity => entity.getComponent('item')!.itemStack)
-        .reduce((count, item) => count + (item.nameTag === 'Offspring reward' ? item.amount : 0), 0);
+      const rewards = drops().map(entity => entity.getComponent('item')!.itemStack)
+        .filter(item => item.nameTag === 'Offspring reward' || item.nameTag === 'Rare offspring');
+      const expectedType = rare ? 'minecraft:diamond' : 'minecraft:emerald';
+      const expectedName = rare ? 'Rare offspring' : 'Offspring reward';
 
-      test.assert(amount === bonus, 'Expected ' + bonus + ' offspring rewards from ' + type + ', got ' + amount);
+      test.assert(rewards.reduce((count, item) => count + item.amount, 0) === bonus
+        && rewards.every(item => item.typeId === expectedType && item.nameTag === expectedName),
+      'Expected the matching offspring reward from ' + type + ', got ' + rewards.map(item => item.typeId + '/' + item.nameTag));
     } finally {
       if (mob.isValid) { mob.remove(); }
 

@@ -2,8 +2,8 @@ import type {
   EntityEquipmentSlot, LootCondition as NativeCondition, LootFunction as NativeFunction, LootPool as NativePool,
   LootTableDocument, LootTableEntry as NativeEntry, NativeLootConditionMap, NativeLootFunctionMap,
 } from '@bedrock-core/bedrock-types';
-import type { EntityComponentTypes, ItemStack, Vector3 } from '@minecraft/server';
-import { hasOwnKey, isRecord } from '../guards';
+import type { Entity, EntityComponentTypes, ItemStack, Vector3 } from '@minecraft/server';
+import { hasOwnKey, isRecord } from '../guards.js';
 import support from './support.json' with { type: 'json' };
 
 type PopulatedPool = Extract<NativePool, { entries: unknown[] }>;
@@ -12,6 +12,8 @@ type IntegerBounds = number | { min?: number; max?: number };
 type ItemFilter = NativeLootConditionMap['match_tool'];
 export type LootActor = 'this' | 'attacker';
 type EntityComponentId = `${EntityComponentTypes}`;
+export type EntityValueComponent = keyof typeof support.entityValueComponents;
+type EntityPropertyValue = Exclude<ReturnType<Entity['getProperty']>, undefined>;
 type ComponentId = `${string}:${string}`;
 type Target<Id extends string> = string | { has_component: Id };
 type ItemComponentCondition = { condition: 'core:has_component'; target: 'item'; component: ComponentId };
@@ -36,6 +38,9 @@ type ScriptNodes<Support, Payloads extends { [Id in keyof Support]: { [Field in 
 }[keyof Support & string];
 
 type ExtendedCondition<Extra = never> = Nodes<LootConditionRegistry, 'condition'>
+  | { condition: 'core:entity_component_value'; target: LootActor; component: EntityValueComponent; value: number }
+  | { condition: 'core:entity_property'; target: LootActor; property: ComponentId; value: EntityPropertyValue }
+  | { condition: 'core:entity_name'; target: LootActor; name: string }
   | { condition: 'core:has_component'; target: LootActor; component: EntityComponentId }
   | { condition: 'core:has_component'; target: 'block' | 'tool'; component: ComponentId }
   | { condition: 'core:killer_has_tag' | 'core:entity_has_tag'; tag: string }
@@ -80,12 +85,21 @@ export interface LootEntry extends Omit<NativeEntry, 'pools' | 'functions' | 'co
   functions?: LootFunction[];
 }
 
-export type LootPool = (Omit<PopulatedPool, 'entries' | 'conditions'> & { entries: LootEntry[]; conditions?: LootCondition[] })
+type AlternativesType = 'alternatives' | 'minecraft:alternatives' | 'core:alternatives';
+interface CompositeEntry<Entry, Condition> {
+  type: AlternativesType | 'core:group';
+  children: Entry[];
+  conditions?: Condition[];
+}
+type TableEntry = LootEntry | CompositeEntry<TableEntry, LootCondition>;
+
+export type LootPool = (Omit<PopulatedPool, 'entries' | 'conditions'> & { entries: TableEntry[]; conditions?: LootCondition[] })
   | Exclude<NativePool, PopulatedPool>;
 
 /** A native table at any path under loot_tables. The optional ID gives the table a public name. */
 export interface LootTable extends Omit<LootTableDocument, 'pools'> {
   id?: string;
+  format_version?: string;
   pools?: LootPool[];
 }
 
@@ -103,10 +117,11 @@ type ItemFunction = WithConditions<
   ScriptNodes<typeof support.nativeItemFunctions, NativeLootFunctionMap, 'function'> | ScriptCount<ScriptNodes<typeof support.functions, NativeLootFunctionMap, 'function'>>,
   ItemCondition
 >;
-type BonusEntry<C> = Pick<NativeEntry, 'weight'> & { conditions?: C[] } & (
-  { type: 'item'; name: string; functions?: (ScriptFunction<C> | ItemFunction)[] }
-  | { type: 'loot_table'; name: string; functions?: ScriptFunction<C>[] } | { type: 'empty'; functions?: ScriptFunction<C>[] }
-);
+type BonusEntry<C> = CompositeEntry<BonusEntry<C>, C> | (Pick<NativeEntry, 'weight'> & { conditions?: C[] } & (
+  { type: 'item' | 'minecraft:item'; name: string; functions?: (ScriptFunction<C> | ItemFunction)[] }
+  | { type: 'loot_table' | 'minecraft:loot_table'; name: string; functions?: ScriptFunction<C>[] }
+  | { type: 'empty' | 'minecraft:empty'; functions?: ScriptFunction<C>[] }
+));
 interface BonusPool<C> { rolls?: LootRange; conditions?: C[]; entries: BonusEntry<C>[] }
 
 export type LootModifier = {
@@ -148,6 +163,8 @@ export interface LootContext {
   readonly entityScores?: Readonly<Record<string, number>>;
   /** Presence of the requested Script API components on the subject at the event. */
   readonly entityComponents?: Readonly<Record<string, boolean>>;
+  readonly entityComponentValues?: Readonly<Partial<Record<EntityValueComponent, number | null>>>;
+  readonly entityProperties?: Readonly<Partial<Record<string, EntityPropertyValue | null>>>;
   /** Baby state of the mob when an entity loot event was captured. */
   readonly isBaby?: boolean;
   readonly dimension?: string;
@@ -163,6 +180,8 @@ export interface LootContext {
   readonly killerName?: string;
   readonly killerScores?: Readonly<Record<string, number>>;
   readonly killerComponents?: Readonly<Record<string, boolean>>;
+  readonly killerComponentValues?: LootContext['entityComponentValues'];
+  readonly killerProperties?: LootContext['entityProperties'];
   readonly killerTags?: readonly string[];
   readonly entityTags?: readonly string[];
 }
@@ -204,7 +223,7 @@ export function someLootNode(value: unknown, test: (node: LootRecord) => boolean
       && (someLootNode(value.on_pass, test) || someLootNode(value.on_fail, test)));
   }
 
-  return ['pools', 'entries', 'steps', 'entryConditions', 'conditions', 'functions', 'modify_drops'].some(field => someLootNode(value[field], test));
+  return ['pools', 'entries', 'children', 'steps', 'entryConditions', 'conditions', 'functions', 'modify_drops'].some(field => someLootNode(value[field], test));
 }
 
 function json(value: unknown, depth: number): boolean {

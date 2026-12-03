@@ -1,6 +1,8 @@
-import { BlockComponentTypes, EntityComponentTypes, ItemComponentTypes, type ItemStack } from '@minecraft/server';
-import { isRecord } from '../guards';
-import { fields, lootId, record, someLootNode, type LootContext, type LootRecord, type PublishedLoot } from './data';
+import { BlockComponentTypes, EntityComponentTypes, ItemComponentTypes, type Entity, type EntityComponentReturnType, type ItemStack } from '@minecraft/server';
+import { hasOwnKey, isRecord } from '../guards';
+import { fields, lootId, record, someLootNode, type EntityValueComponent, type LootActor, type LootContext, type LootRecord, type PublishedLoot } from './data';
+import { lootActor } from './scores';
+import support from './support.json' with { type: 'json' };
 
 type Subject = 'this' | 'attacker' | 'block';
 type Kind = 'entity' | 'block' | 'item';
@@ -8,6 +10,10 @@ type Presence = Readonly<Record<string, boolean>>;
 interface ComponentReader {
   readonly needsBlock: boolean;
   read(target: Subject, subject: { hasComponent(id: string): boolean }, isBaby?: boolean): Presence | undefined;
+  values(target: LootActor, subject: {
+    getComponent(id: EntityValueComponent): Pick<EntityComponentReturnType<EntityValueComponent>, 'value'> | undefined;
+    getProperty: Entity['getProperty'];
+  }): Partial<LootContext>;
 }
 const nativeIds = new Map<Kind, Set<string>>();
 
@@ -67,9 +73,51 @@ export function componentCondition(node: LootRecord, onItem: boolean) {
   };
 }
 
+export function entityValueCondition(node: LootRecord) {
+  const component = node.condition === 'core:entity_component_value';
+  const key = component ? 'component' : 'property';
+
+  fields(node, ['condition', 'target', key, 'value']);
+  const target = lootActor(node.target);
+  const id = node[key];
+  const value = node.value;
+
+  if (!lootId(id)) { throw new TypeError('expected a namespaced ' + key + ' ID'); }
+
+  if (component && !hasOwnKey(support.entityValueComponents, id)) { throw new TypeError('unsupported entity value component ' + id); }
+
+  if (!Number.isFinite(value) && (component || (typeof value !== 'boolean' && typeof value !== 'string'))) { throw new TypeError('invalid ' + key + ' comparison value'); }
+
+  return (context: LootContext): boolean => {
+    const values: Readonly<Record<string, unknown>> | undefined = component
+      ? (target === 'this' ? context.entityComponentValues : context.killerComponentValues)
+      : (target === 'this' ? context.entityProperties : context.killerProperties);
+
+    if (values && Object.hasOwn(values, id)) { return values[id] === value; }
+
+    if (!(target === 'this' ? context.entity : context.killer)) { return false; }
+
+    throw new TypeError(`${key} '${id}' was not captured for '${target}'`);
+  };
+}
+
+function snapshot<Id extends string, T>(ids: ReadonlySet<Id>, read: (id: Id) => T | undefined): Partial<Record<Id, T | null>> | undefined {
+  if (!ids.size) { return undefined; }
+
+  const values: Partial<Record<Id, T | null>> = {};
+
+  for (const id of ids) {
+    try { values[id] = read(id) ?? null; } catch { /* An unreadable value must also fail a negated comparison. */ }
+  }
+
+  return values;
+}
+
 /** Snapshot only the IDs requested by published selectors, conditions and named predicates. */
 export function componentReader(bundles: readonly PublishedLoot[]): ComponentReader {
   const requested = { this: new Set<string>(), attacker: new Set<string>(), block: new Set<string>() };
+  const components = { this: new Set<EntityValueComponent>(), attacker: new Set<EntityValueComponent>() };
+  const properties = { this: new Set<string>(), attacker: new Set<string>() };
 
   function request(target: Subject, id: unknown): void {
     try { requested[target].add(componentId(target === 'block' ? 'block' : 'entity', id)); } catch { /* The compiler diagnoses the definition. */ }
@@ -90,6 +138,12 @@ export function componentReader(bundles: readonly PublishedLoot[]): ComponentRea
           request(node.target, node.component);
         }
 
+        if (node.target === 'this' || node.target === 'attacker') {
+          if (node.condition === 'core:entity_component_value' && hasOwnKey(support.entityValueComponents, node.component)) { components[node.target].add(node.component); }
+
+          if (node.condition === 'core:entity_property' && lootId(node.property)) { properties[node.target].add(node.property); }
+        }
+
         return false;
       });
     }
@@ -97,6 +151,14 @@ export function componentReader(bundles: readonly PublishedLoot[]): ComponentRea
 
   return {
     needsBlock: requested.block.size > 0,
+    values(target, entity): Partial<LootContext> {
+      const componentValues = snapshot(components[target], id => entity.getComponent(id)?.value);
+      const propertyValues = snapshot(properties[target], id => entity.getProperty(id));
+
+      return target === 'this'
+        ? { entityComponentValues: componentValues, entityProperties: propertyValues }
+        : { killerComponentValues: componentValues, killerProperties: propertyValues };
+    },
     read(target: Subject, subject: { hasComponent(id: string): boolean }, isBaby?: boolean): Presence | undefined {
       if (!requested[target].size) { return undefined; }
 

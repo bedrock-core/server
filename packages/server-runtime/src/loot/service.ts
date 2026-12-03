@@ -61,9 +61,9 @@ function entityState(entity: Entity, components: ReturnType<typeof componentRead
   return { isBaby, entityComponents: components.read('this', entity, isBaby) };
 }
 
-function entityContext(entity: Entity, scores: ReturnType<typeof scoreReader>, state: EntitySnapshot): LootContext {
+function entityContext(entity: Entity, scores: ReturnType<typeof scoreReader>, state: EntitySnapshot, components: ReturnType<typeof componentReader>): LootContext {
   return { entity: entity.typeId, dimension: entity.dimension.id, entityTags: entity.getTags(), ...state,
-    entityName: entity.nameTag || undefined, entityScores: scores('this', entity) };
+    entityName: entity.nameTag || undefined, entityScores: scores('this', entity), ...components.values('this', entity) };
 }
 
 function deathContext(entity: Entity, source: EntityDamageSource, scores: ReturnType<typeof scoreReader>, components: ReturnType<typeof componentReader>): LootContext {
@@ -72,8 +72,8 @@ function deathContext(entity: Entity, source: EntityDamageSource, scores: Return
     ? killer.getComponent('minecraft:equippable')?.getEquipment(EquipmentSlot.Mainhand)
     : undefined;
 
-  return { ...entityContext(entity, scores, entityState(entity, components)), killer: killer?.typeId, ...(killer?.isValid && {
-    killerComponents: components.read('attacker', killer),
+  return { ...entityContext(entity, scores, entityState(entity, components), components), killer: killer?.typeId, ...(killer?.isValid && {
+    killerComponents: components.read('attacker', killer), ...components.values('attacker', killer),
     killerTags: killer.getTags(), killerName: killer.nameTag || undefined, killerScores: scores('attacker', killer),
   }), ...(tool && { tool }) };
 }
@@ -209,7 +209,7 @@ export function installLoot(serialized?: string): Declaration<InstalledLoot> {
     });
     lifetime.defer(observeLoot({ owner, hasSteps: () => hasSteps, finish: (item, key, context) => localRoll.finish(item, key, context), report }));
     const capability = runtime.capabilities.define({
-      id: 'core:loot', contract: 1, profile: 'loot-events-v2', implementation: '2.6.0',
+      id: 'core:loot', contract: 1, profile: 'loot-events-v2', implementation: '2.7.0',
       limits: { maxUnits: 1 },
       accept: { command: empty, checkpoint: empty, snapshot: empty, result: empty },
       worker(context) {
@@ -323,7 +323,7 @@ export function installLoot(serialized?: string): Declaration<InstalledLoot> {
 
       if (!rules) { return; }
 
-      const context = at(entityContext(entity, scores, state), entity.dimension, entity.location);
+      const context = at(entityContext(entity, scores, state, components), entity.dimension, entity.location);
 
       observe(entity.typeId, () => each(rules, rule => next(rule.matches(context), (matched) => {
         if (matched && entity.isValid) { rule.equip?.(entity); }
@@ -396,7 +396,7 @@ export function installLoot(serialized?: string): Declaration<InstalledLoot> {
       const dimension = block.dimension;
       const location = block.center();
       const context = at({ block: id, blockStates: states, blockComponents, tool: itemStackBeforeBreak, entityComponents: components.read('this', player),
-        entity: player.typeId, entityTags: player.getTags(), entityName: player.nameTag || undefined, entityScores: scores('this', player),
+        entity: player.typeId, entityTags: player.getTags(), entityName: player.nameTag || undefined, entityScores: scores('this', player), ...components.values('this', player),
         dimension: dimension.id }, dimension, location);
 
       observe(id, () => each(rules, rule => next(rule.matches(context), ok => ok ? spawnBonuses(dimension, location, [rule], context) : undefined)));
@@ -417,7 +417,7 @@ export function installLoot(serialized?: string): Declaration<InstalledLoot> {
 
       if (!death && (!entity.isValid || (!hasSteps && (!bySource.entity_drop.has(entity.typeId) || !active())))) { return; }
 
-      const context = death?.context ?? at(entityContext(entity, scores, entityState(entity, components)), entity.dimension, entity.location);
+      const context = death?.context ?? at(entityContext(entity, scores, entityState(entity, components), components), entity.dimension, entity.location);
       const candidates = death ? undefined : bySource.entity_drop.get(entity.typeId, context.entityComponents);
       const shared = death?.shared ?? Boolean(candidates?.length);
 

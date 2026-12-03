@@ -44,6 +44,64 @@ vi.mock('@minecraft/server', () => {
 
 const target = { source: 'entity_death', entity: 'minecraft:zombie' };
 
+it('snapshots requested entity values per actor and distinguishes absence, false, zero and unreadable values', () => {
+  const variant = { condition: 'core:entity_component_value', target: 'this', component: 'minecraft:variant', value: 0 };
+  const boolean = { condition: 'core:entity_property', target: 'attacker', property: 'test:active', value: false };
+  const missing = { ...boolean, property: 'test:missing' };
+  const unreadable = { ...boolean, property: 'test:broken' };
+  const negated = (term: LootRecord): LootRecord => ({ condition: 'core:not', term });
+  const data = { predicates: [{ id: 'a:zero', conditions: [variant] }], modifiers: [
+    { id: 'a:valid', target, conditions: [{ condition: 'core:ref', name: 'a:zero' }, boolean, negated(missing), { condition: 'core:entity_name', target: 'this', name: 'Toast' }] },
+    { id: 'a:failed', target, conditions: [negated(unreadable)] },
+    { id: 'a:invalid', target, conditions: [{ ...variant, component: 'minecraft:health' }] },
+  ] };
+  const getComponent = vi.fn(() => ({ value: 0 }));
+  const getProperty = vi.fn((id: string) => {
+    if (id === 'test:broken') { throw new Error('unreadable'); }
+
+    return id === 'test:active' ? false : undefined;
+  });
+  const entity = { getComponent, getProperty };
+  const reader = componentReader([data]);
+  const context = { entity: 'a:mob', killer: 'minecraft:player', entityName: 'Toast', ...reader.values('this', entity), ...reader.values('attacker', entity) };
+  const report = vi.fn();
+  const [failed, valid] = compileLoot([data]).rules(report);
+
+  expect(getComponent).toHaveBeenCalledTimes(1);
+  expect(getProperty.mock.calls.flat()).toEqual(['test:active', 'test:missing', 'test:broken']);
+  expect(context.killerProperties).toEqual({ 'test:active': false, 'test:missing': null });
+  expect(valid.matches(context)).toBe(true);
+  expect(valid.matches({ ...context, entityName: 'toast' })).toBe(false);
+  expect(failed.matches(context)).toBe(false);
+  expect(report.mock.calls.map(call => call[0])).toEqual(['a:invalid', 'a:failed']);
+});
+
+it('expands alternatives in order and selects weights across group children', async () => {
+  const item = (name: string, weight = 1): LootRecord => ({ type: 'item', name: 'test:' + name, weight });
+  const fallback = item('fallback');
+  const condition = { condition: 'test:gate' };
+  const check = vi.fn(async () => true);
+  const roll = (children: LootRecord[], type = 'alternatives'): Promise<ItemStack[]> => compileLoot([{ tables: [{ id: 'test:reward', pools: [{ entries: [
+    { type, children: [...children, fallback] },
+  ] }] }] }], { conditions: { 'test:gate': () => check } }).rollAsync('test:reward', { entityName: 'Winner' });
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0.75);
+
+  try {
+    expect(await roll([{ type: 'empty', conditions: [condition] }, { ...fallback, conditions: [condition] }])).toEqual([]);
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(await roll([{ type: 'core:group', children: [item('small'), item('large', 3)] }])).toMatchObject([{ typeId: 'test:large' }]);
+    expect(await roll([{ type: 'core:group', children: [] }])).toEqual([]);
+    expect(await roll([item('zero', 0)])).toEqual([]);
+    expect(await roll([{ type: 'core:group', children: [{ ...item('absent'), conditions: [{ condition: 'core:any_of', terms: [] }] }] }]))
+      .toMatchObject([{ typeId: 'test:fallback' }]);
+    expect(await roll([{ type: 'alternatives', children: [{ ...item('absent'), conditions: [{ condition: 'core:any_of', terms: [] }] }] }]))
+      .toMatchObject([{ typeId: 'test:fallback' }]);
+    expect(await roll([{ ...item('winner'), type: 'minecraft:item', functions: [{ function: 'core:copy_name', source: 'this' }] }], 'minecraft:alternatives'))
+      .toMatchObject([{ typeId: 'test:winner', nameTag: 'Winner' }]);
+    expect(await roll([item('winner')], 'core:alternatives')).toMatchObject([{ typeId: 'test:winner' }]);
+  } finally { random.mockRestore(); }
+});
+
 it('merges matching component and type rules in priority and ID order across publishers', () => {
   const rule = (id: string, priority: number, entity: string | { has_component: string }): LootRecord & { id: string } => ({ id, priority, target: { ...target, entity } });
   const baby = { has_component: 'minecraft:is_baby' };

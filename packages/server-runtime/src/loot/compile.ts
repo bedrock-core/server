@@ -5,7 +5,7 @@ import { matchItem, matchTool, toolLevel } from './tool';
 import { bonusFormula, integer, integerBounds, maxLootCount, probability } from './numbers';
 import { readLore, replaceLootItem } from './replacement';
 import { equipmentRules } from './equipment';
-import { componentCondition, lootTarget } from './components';
+import { componentCondition, entityValueCondition, lootTarget } from './components';
 import { lootActor } from './scores';
 import type support from './support.json';
 
@@ -248,6 +248,16 @@ export function compileLoot(data: readonly PublishedLoot[], extensions: LootExte
 
     switch (node.condition) {
       case 'core:has_component': return componentCondition(node, onItem);
+      case 'core:entity_component_value': case 'core:entity_property': return entityValueCondition(node);
+
+      case 'core:entity_name': {
+        fields(node, ['condition', 'target', 'name']);
+        const key = lootActor(node.target) === 'this' ? 'entityName' : 'killerName';
+        const name = string(node.name);
+
+        return context => context[key] === name;
+      }
+
       case 'core:killer_has_tag': return hasTag(node.tag, 'killerTags');
       case 'core:entity_has_tag': return hasTag(node.tag, 'entityTags');
 
@@ -463,32 +473,58 @@ export function compileLoot(data: readonly PublishedLoot[], extensions: LootExte
     });
   }
 
+  interface Choice { weight: number; roll: Roll; apply: Transform }
+  type Expand = (context: LootContext, choices: Choice[]) => Result<boolean>;
+
+  function expandEntry(input: unknown, nested: boolean): Expand {
+    const data = record(input);
+    const type = string(data.type).replace(/^minecraft:/, '');
+    const matches = conditions(data.conditions);
+    const alternatives = type === 'alternatives' || type === 'core:alternatives';
+
+    if (alternatives || type === 'core:group') {
+      fields(data, ['type', 'conditions', 'children']);
+      const children = requiredList(data.children).map(child => expandEntry(child, true));
+
+      return (context, choices) => next(matches(context), (ok) => {
+        if (!ok) { return false; }
+
+        if (alternatives || children.length === 1) { return every(children, child => child(context, choices), true); }
+
+        return next(each(children, child => next(child(context, choices), () => undefined)), () => true);
+      });
+    }
+
+    fields(data, ['type', 'name', 'weight', 'conditions', 'functions']);
+    const weight = integer(data.weight ?? 1, 0, 0x7fffffff);
+    let roll: Roll;
+
+    if (type === 'empty') { roll = (): Stack[] => []; } else if (type === 'loot_table') { roll = table(identifier(data.name)); } else if (type === 'item') {
+      const id = identifier(data.name);
+
+      if (!ItemTypes.get(id)) { return invalid(`unknown loot item ${id}`); }
+
+      roll = (): Stack[] => [{ item: new ItemStack(id), amount: 1, changed: true }];
+    } else { return invalid('unknown loot entry type'); }
+
+    const choice = { weight, roll, apply: functions(data.functions) };
+
+    if (!weight && !nested) { return () => false; }
+
+    return (context, choices) => next(matches(context), (ok) => {
+      if (ok && weight > 0) { choices.push(choice); }
+
+      return ok;
+    });
+  }
+
   function pools(value: unknown): Roll {
     const compiled = list(value).map((pool) => {
       const node = record(pool);
 
       fields(node, ['rolls', 'conditions', 'entries']);
-      const matches = conditions(node.conditions);
-      const rolls = range(node.rolls ?? 1, 255);
-      const entries = requiredList(node.entries).map((entry) => {
-        const data = record(entry);
 
-        fields(data, ['type', 'name', 'weight', 'conditions', 'functions']);
-        const apply = functions(data.functions);
-        let roll: Roll;
-
-        if (data.type === 'empty') { roll = (): Stack[] => []; } else if (data.type === 'loot_table') { roll = table(identifier(data.name)); } else if (data.type === 'item') {
-          const id = identifier(data.name);
-
-          if (!ItemTypes.get(id)) { return invalid(`unknown loot item ${id}`); }
-
-          roll = (): Stack[] => [{ item: new ItemStack(id), amount: 1, changed: true }];
-        } else { return invalid('unknown loot entry type'); }
-
-        return { weight: integer(data.weight ?? 1, 0, 0x7fffffff), matches: conditions(data.conditions), roll, apply };
-      });
-
-      return { matches, rolls, entries };
+      return { matches: conditions(node.conditions), rolls: range(node.rolls ?? 1, 255), entries: requiredList(node.entries).map(entry => expandEntry(entry, false)) };
     });
 
     return (context) => {
@@ -498,11 +534,9 @@ export function compileLoot(data: readonly PublishedLoot[], extensions: LootExte
         if (!matched) { return; }
 
         return each(Array.from({ length: pool.rolls() }), () => {
-          const eligible: typeof pool.entries = [];
+          const eligible: Choice[] = [];
 
-          return next(each(pool.entries, (entry) => {
-            if (entry.weight > 0) { return next(entry.matches(context), (ok) => { if (ok) { eligible.push(entry); } }); }
-          }), () => {
+          return next(each(pool.entries, entry => next(entry(context, eligible), () => undefined)), () => {
             let selected = Math.random() * eligible.reduce((total, entry) => total + entry.weight, 0);
             const entry = eligible.find(candidate => (selected -= candidate.weight) < 0);
 

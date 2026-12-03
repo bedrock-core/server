@@ -23,6 +23,9 @@
 	"type": "module",
 	"exports": {
 		"./loot/support.json": "./src/loot/support.json",
+		"./loot/types": {
+			"types": "./src/loot/data.ts"
+		},
 		"./loot": {
 			"types": "./src/loot/index.ts",
 			"import": "./src/loot/index.ts"
