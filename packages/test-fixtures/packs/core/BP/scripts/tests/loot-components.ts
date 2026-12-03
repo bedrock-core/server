@@ -92,7 +92,7 @@ async function offspring(test: Test): Promise<void> {
     ['minecraft:pig', 'minecraft:spawn_adult', 0], ['minecraft:pig', 'minecraft:entity_born', 1],
     ['core_fixture:loot_subject', 'core_fixture:born', 1],
   ] as const) {
-    const mob = dimension.spawnEntity(type, spot, { spawnEvent });
+    const mob = dimension.spawnEntity(type, { x: spot.x + 0.5, y: spot.y, z: spot.z + 0.5 }, { spawnEvent });
     const rare = type === 'core_fixture:loot_subject';
 
     try {
@@ -101,6 +101,7 @@ async function offspring(test: Test): Promise<void> {
       if (rare) { mob.nameTag = 'Rare offspring'; }
 
       await system.waitTicks(2);
+      test.assert(mob.isValid, 'The fixture mob remained loaded after ' + spawnEvent + ' on ' + type);
       test.assert(mob.hasComponent('minecraft:is_baby') === Boolean(bonus), 'Spawned the requested age for ' + type);
       test.assert(mob.kill(), 'Killed the tagged ' + type);
       await system.waitTicks(24);
@@ -122,4 +123,4 @@ async function offspring(test: Test): Promise<void> {
 
 register('core_loot', 'component_deaths', (test) => {
   void offspring(test).then(() => { test.succeed(); }, (error: unknown) => { test.fail(String(error)); });
-}).structureName('core:empty').tag('core_loot').maxTicks(220);
+}).structureName('core:empty').tag('core_loot').batch('component_deaths').maxTicks(220);
