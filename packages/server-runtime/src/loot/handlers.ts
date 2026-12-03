@@ -1,4 +1,4 @@
-import { world, type Entity, type ItemStack } from '@minecraft/server';
+import { world, type Entity, type ItemStack, type Vector3 } from '@minecraft/server';
 import { isRecord } from '../guards';
 import type { Runtime } from '../runtime';
 import type { InstallationLifetime } from '../library';
@@ -128,7 +128,10 @@ export function routeHandlers(runtime: Runtime, lifetime: InstallationLifetime, 
           const dimension = site?.dimension ?? world.getDimension(context.dimension ?? 'overworld');
           const location = site?.location ?? context.origin ?? dimension.getPlayers()[0]?.location ?? world.getDefaultSpawnLocation();
 
-          transfer = dimension.spawnEntity(provider + ':__core_loot_transfer_v1', location);
+          // The transfer entity ID is provided by the installed add-on at runtime.
+          const spawner = dimension as { spawnEntity(id: `${string}:__core_loot_transfer_v1`, location: Vector3): Entity };
+
+          transfer = spawner.spawnEntity(`${provider}:__core_loot_transfer_v1`, location);
           transfers.add(transfer);
           const slots = transfer.getComponent('inventory')?.container;
 
