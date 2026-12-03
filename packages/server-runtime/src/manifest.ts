@@ -3,7 +3,7 @@ import runtimePackage from '../package.json' with { type: 'json' };
 /** The installed runtime package version advertised during discovery and host election. */
 export const RUNTIME_VERSION = runtimePackage.version;
 
-/** Authored v3 Minecraft manifest with pack-owned Core identity and integration rules. */
+/** Authored v3 Minecraft manifest with pack-owned @bedrock-core identity and integration rules. */
 export interface AddonManifest {
   readonly format_version: number;
   readonly namespace: string;
@@ -29,7 +29,7 @@ export interface AddonManifest {
     readonly entry?: string;
   }[];
   readonly dependencies?: readonly {
-    /** Namespace reference; Builder resolves local pack identities and Core requirements. */
+    /** Namespace reference; Builder resolves local pack identities and @bedrock-core requirements. */
     readonly namespace?: string;
     readonly uuid?: string;
     readonly version?: string;

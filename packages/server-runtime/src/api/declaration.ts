@@ -68,7 +68,7 @@ export function createApiView<T extends object>(bindings: Bindings, namespace: s
   return view as ApiModule<T>;
 }
 
-/** Publish an exported API object through core.register(); stopping Core withdraws its entries. */
+/** Publish an exported API object through core.register(); stopping @bedrock-core withdraws its entries. */
 export function registerModule<T extends object>(api: T): ModuleDeclaration<T> {
   return {
     api,

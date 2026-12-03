@@ -33,7 +33,7 @@ const ensure = (): void => {
   const node = new SyncNode({ id: `api_client_${Math.random().toString(36).slice(2)}` });
   const registry = new AddonRegistry(node.discovery);
   const objects = createObjectReferences(node, registry, bindings, () => {
-    throw new Error('Providing API objects requires Core registration');
+    throw new Error('Providing API objects requires @bedrock-core registration');
   });
   const data: ApiDataContext = { values: nativeValues, references: {
     encode: (value, shape): unknown => {
@@ -77,7 +77,7 @@ const ensure = (): void => {
 
       if (retired && pending === 0) { stopTransport(); }
     }
-  }, bind() { throw new Error('Providing APIs requires Core registration'); } };
+  }, bind() { throw new Error('Providing APIs requires @bedrock-core registration'); } };
 
   fallback = { connection, stop, retire(): void {
     retired = true;
@@ -116,12 +116,12 @@ defaultBindings.connection.subscribe((connection) => {
   previous?.retire();
 });
 
-/** @internal Published bindings prefer registered Core or lazily start a shared consumer endpoint. */
+/** @internal Published bindings prefer registered @bedrock-core or lazily start a shared consumer endpoint. */
 export function createClientApiModule<T>(namespace: string, moduleName: string, shape: ApiModuleShape): ApiModule<T> {
   return createModule<T>(bindings, namespace, moduleName, shape);
 }
 
-/** @internal Release portable-client subscriptions and its owned transport, preserving registered Core. */
+/** @internal Release portable-client subscriptions and its owned transport, preserving registered @bedrock-core. */
 export function stopApiClient(): void {
   bindings.stopping = true;
   const previous = fallback;

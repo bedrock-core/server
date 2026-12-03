@@ -13,7 +13,7 @@
  * {@link AddonRegistry.onNamespaceCollision} and logged. Dependencies are declared and matched
  * by namespace and are soft: a missing one warns but never blocks.
  *
- * A Core addon with an incompatible transport is absent from the directory.
+ * An @bedrock-core addon with an incompatible transport is absent from the directory.
  * {@link AddonRegistry.incompatible} identifies it from its announce metadata, so the addon list
  * can report the incompatibility.
  */
