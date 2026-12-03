@@ -1,5 +1,24 @@
 # @bedrock-core/server
 
+## 0.4.0
+
+### Minor Changes
+
+- f3b7206: Add typed loot tables, reusable predicates and item modifiers. Target mob deaths, living drops, spawn equipment and player mining by type or component. Share rules across addons and migrate compatible item data when a loot function replaces a stack.
+
+  Compare entity component values, declared properties and custom names. Use `alternatives` to select the first matching child or `core:group` to combine eligible entries in a weighted roll.
+- f3b7206: Add shared capability declarations with compatible coordinator election, optional unit workers,
+  cooperative checkpoint transfer, explicit recovery policies and bounded commands/publication.
+  Expose transport incarnations in discovery and share a soft tick budget across local capabilities.
+
+### Patch Changes
+
+- Updated dependencies [f3b7206]
+- Updated dependencies [f3b7206]
+- Updated dependencies [f3b7206]
+- Updated dependencies [f3b7206]
+  - @bedrock-core/server-runtime@0.4.0
+
 ## 0.3.0
 
 ### Patch Changes

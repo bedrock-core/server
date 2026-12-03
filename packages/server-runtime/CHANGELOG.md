@@ -1,5 +1,26 @@
 # @bedrock-core/server-runtime
 
+## 0.4.0
+
+### Minor Changes
+
+- f3b7206: Add typed loot tables, reusable predicates and item modifiers. Target mob deaths, living drops, spawn equipment and player mining by type or component. Share rules across addons and migrate compatible item data when a loot function replaces a stack.
+
+  Compare entity component values, declared properties and custom names. Use `alternatives` to select the first matching child or `core:group` to combine eligible entries in a weighted roll.
+- f3b7206: Add shared capability declarations with compatible coordinator election, optional unit workers,
+  cooperative checkpoint transfer, explicit recovery policies and bounded commands/publication.
+  Expose transport incarnations in discovery and share a soft tick budget across local capabilities.
+
+### Patch Changes
+
+- f3b7206: Reduce ASCII JSON byte-counting work while retaining exact Unicode payload limits and finite-JSON isolation.
+- f3b7206: Fit cooperative checkpoints and their prepare envelopes by retaining the newest command
+  results within the payload budget, preserving caller sequence records against replay.
+- Updated dependencies [f3b7206]
+- Updated dependencies [f3b7206]
+- Updated dependencies [f3b7206]
+  - @bedrock-core/sync@2.1.0
+
 ## 0.3.0
 
 ### Minor Changes
