@@ -1,5 +1,19 @@
 # @bedrock-core/sync
 
+## 2.1.0
+
+### Minor Changes
+
+- f3b7206: Serve immutable snapshots and record prefixes on reader demand. Share duplicate subscriptions and withdraw requested records without evaluating unused sources.
+
+### Patch Changes
+
+- f3b7206: Await request handlers inside their error boundary so immediate asynchronous rejections
+  are returned to callers without uncaught script-error logs.
+- f3b7206: Add shared capability declarations with compatible coordinator election, optional unit workers,
+  cooperative checkpoint transfer, explicit recovery policies and bounded commands/publication.
+  Expose transport incarnations in discovery and share a soft tick budget across local capabilities.
+
 ## 2.0.0
 
 ### Major Changes
