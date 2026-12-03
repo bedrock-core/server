@@ -69,6 +69,7 @@ jobs:
       - uses: ./.github/actions/prepare-bedrock-types
         with:
           server-directory: .
+          fixture-builder: 'true'
       - uses: bedrock-core/.github/.github/actions/setup-minecraft-compatibility@main
         id: setup
         with:

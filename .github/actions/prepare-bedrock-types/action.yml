@@ -1,23 +1,33 @@
-name: Prepare Bedrock document types
-description: Generate Bedrock document types when Server resolves them from a sibling Builder checkout
+name: Prepare Builder checkout
+description: Prepare the pinned Builder source for Server fixture builds and the Bedrock Types portal
 inputs:
   server-directory:
     description: Server checkout path relative to the workspace
     default: server
+  fixture-builder:
+    description: Use the Builder checkout to build GameTest fixtures
+    default: 'false'
 runs:
   using: composite
   steps:
-    - name: Generate the portal dependency
+    - name: Install Builder and generate document types
       shell: bash
       working-directory: ${{ inputs.server-directory }}
+      env:
+        FIXTURE_BUILDER: ${{ inputs.fixture-builder }}
       run: |
-        if [[ "$(node -p "require('./package.json').resolutions?.['@bedrock-core/bedrock-types']")" != 'portal:../builder/packages/bedrock-types' ]]; then
+        types="$(node -p "require('./package.json').resolutions?.['@bedrock-core/bedrock-types']")"
+        if [[ "$FIXTURE_BUILDER" != 'true' && "$types" != 'portal:../builder/packages/bedrock-types' ]]; then
           exit 0
         fi
 
         git init ../builder
-        git -C ../builder fetch --depth=1 "$GITHUB_SERVER_URL/bedrock-core/builder.git" f4790da9e492f6c12dbbff3d6abf002b49f6f21d
+        git -C ../builder fetch --depth=1 "$GITHUB_SERVER_URL/bedrock-core/builder.git" 74a6c176fc515630d7194ad7a671481ed0744bba
         git -C ../builder checkout --detach FETCH_HEAD
         cd ../builder
         corepack yarn install --immutable
         corepack yarn prepare:types
+
+        if [[ "$FIXTURE_BUILDER" == 'true' ]]; then
+          echo "BC_BUILDER_ROOT=$(pwd)" >> "$GITHUB_ENV"
+        fi
