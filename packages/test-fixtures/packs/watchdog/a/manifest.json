@@ -1,0 +1,26 @@
+{
+  "format_version": 3,
+  "namespace": "watchdog_probe_a",
+  "header": {
+    "name": "Watchdog probe a",
+    "description": "@bedrock-core finite watchdog stress fixture",
+    "uuid": "b6174240-54cc-4859-bd55-57d253770001",
+    "version": "1.0.0",
+    "min_engine_version": "1.26.50"
+  },
+  "modules": [
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "b6174240-54cc-4859-bd55-57d253771001",
+      "version": "1.0.0",
+      "entry": "scripts/main.ts"
+    }
+  ],
+  "dependencies": [
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.10.0"
+    }
+  ]
+}

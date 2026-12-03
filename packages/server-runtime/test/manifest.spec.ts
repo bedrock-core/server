@@ -82,18 +82,12 @@ describe('addon manifest identity', () => {
     expect(() => validateManifest({ ...authored, optionalDependencies: [{ uuid: 'extra' }] })).toThrow(/optionalDependencies version/);
   });
 
-  it('preserves current native v3 settings, subpacks and generation metadata', () => {
+  it('preserves native v3 subpacks and generation metadata', () => {
     const input = {
       ...authored,
       header: { ...authored.header, base_game_version: '1.26.50', pack_optimization_version: '1.0.0', platform_locked: false },
       metadata: { ...authored.metadata, generated_with: { builder: ['1.0.0'] }, product_type: 'addon' },
       subpacks: [{ folder_name: 'high', name: 'High detail', memory_performance_tier: 5 }],
-      settings: [
-        { type: 'label', text: 'Select a detail level' },
-        { type: 'toggle', text: 'Enable detail', name: 'detail', default: true },
-        { type: 'slider', text: 'Intensity', name: 'intensity', min: 0, max: 10, step: 1, default: 5 },
-        { type: 'dropdown', text: 'Preset', name: 'preset', options: [{ name: 'low', text: 'Low' }, { name: 'high', text: 'High' }], default: 'high' },
-      ],
       capabilities: ['pbr'],
       has_education_metadata: false,
     } satisfies AddonManifest;
@@ -101,7 +95,6 @@ describe('addon manifest identity', () => {
 
     expect(manifest.header.base_game_version).toBe('1.26.50');
     expect(manifest.subpacks).toEqual(input.subpacks);
-    expect(manifest.settings).toEqual(input.settings);
     expect(manifest.metadata?.generated_with).toEqual({ builder: ['1.0.0'] });
   });
 });

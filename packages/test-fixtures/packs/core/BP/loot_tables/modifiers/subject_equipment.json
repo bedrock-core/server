@@ -1,0 +1,6 @@
+{
+  "id": "core_fixture:subject_equipment",
+  "target": { "source": "entity_equipment", "entity": { "has_component": "minecraft:is_baby" }, "slot": "slot.weapon.mainhand" },
+  "conditions": [{ "condition": "is_baby" }, { "condition": "core:has_component", "target": "this", "component": "minecraft:is_chested" }],
+  "table": "core_fixture_peer:core_fixture_peer/shard"
+}

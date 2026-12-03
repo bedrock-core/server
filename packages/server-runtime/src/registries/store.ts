@@ -4,7 +4,7 @@ import type { RegistryDescriptor, RegistryMinecraftCoverage } from './descriptor
 import { isRecord } from '../guards';
 import { Registry } from './base';
 
-/** The owning library identifies and validates records without importing their implementation into Core. */
+/** The owning library identifies and validates records without importing their implementation into @bedrock-core. */
 export interface RegistryDefinition<T> {
   readonly id: string;
   readonly contract: number;

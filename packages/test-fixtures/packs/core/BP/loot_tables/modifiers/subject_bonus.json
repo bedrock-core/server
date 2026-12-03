@@ -1,0 +1,17 @@
+{
+  "id": "core_fixture:subject_bonus",
+  "target": { "source": "entity_death", "entity": "core_fixture:loot_subject" },
+  "pools": [
+    { "entries": [{ "type": "item", "name": "minecraft:stick", "functions": [{ "function": "set_name", "name": "Death recorded" }] }] },
+    { "conditions": [{ "condition": "minecraft:is_baby" }], "entries": [{ "type": "item", "name": "minecraft:pig_spawn_egg", "functions": [
+      { "function": "set_actor_id", "id": "minecraft:sheep" },
+      { "function": "set_name", "name": "Flock", "conditions": [{ "condition": "minecraft:random_difficulty_chance", "default_chance": 1 }] },
+      { "function": "set_lore", "lore": ["Bonus"], "conditions": [{ "condition": "is_baby" }] }
+    ] }] },
+    { "entries": [{ "type": "item", "name": "minecraft:chest", "conditions": [{ "condition": "is_baby" }], "functions": [
+      { "function": "fill_container", "loot_table": "loot_tables/core_fixture/peer_reference.json" },
+      { "function": "set_name", "name": "Disabled", "conditions": [{ "condition": "random_difficulty_chance", "default_chance": 0 }] },
+      { "function": "set_lore", "lore": ["Bonus"], "conditions": [{ "condition": "is_baby" }] }
+    ] }] }
+  ]
+}

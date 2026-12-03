@@ -1,0 +1,48 @@
+{
+  "conditions": {
+    "killed_by_player": {},
+    "match_tool": {},
+    "random_chance": { "chance": true }
+  },
+  "entityConditions": {
+    "is_baby": {}
+  },
+  "componentTargets": { "this": "entity", "attacker": "entity", "block": "block", "tool": "item", "item": "item" },
+  "entityValueComponents": { "minecraft:variant": true, "minecraft:color": true },
+  "compositeEntries": { "core:alternatives": true, "core:group": true },
+  "functions": {
+    "set_count": { "count": true },
+    "set_name": { "name": true },
+    "set_lore": { "lore": true }
+  },
+  "nativeItemConditions": {
+    "random_chance": true,
+    "random_difficulty_chance": true
+  },
+  "nativeItemFunctions": {
+    "set_damage": {},
+    "set_data": {},
+    "specific_enchants": {},
+    "enchant_randomly": {},
+    "enchant_with_levels": {},
+    "fill_container": { "loot_table": "string" },
+    "random_aux_value": {},
+    "random_block_state": {},
+    "random_dye": {},
+    "set_actor_id": { "id": "string" },
+    "set_armor_trim": {},
+    "set_banner_details": {},
+    "set_book_contents": {},
+    "set_potion": {},
+    "set_stew_effect": {},
+    "set_ominous_bottle_amplifier": {}
+  },
+  "equipmentSlots": {
+    "slot.weapon.mainhand": true,
+    "slot.weapon.offhand": true,
+    "slot.armor.head": true,
+    "slot.armor.chest": true,
+    "slot.armor.legs": true,
+    "slot.armor.feet": true
+  }
+}

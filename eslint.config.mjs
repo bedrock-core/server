@@ -14,9 +14,11 @@ export default defineConfig([
       ".yarn/**",
       // The Bedrock Dedicated Server tree the GameTest runner downloads and runs from.
       ".bds/**",
-      ".bedrock-core/**",
       ".cache/**",
-      "dist/**",
+      "**/build/**",
+      "**/.bedrock-core/**",
+      "**/.bds/**",
+      "**/dist/**",
       "node_modules/**",
       // Generated builder declarations and cache in the test fixtures.
       "packages/test-fixtures/**/.bedrock-core/**",
@@ -150,5 +152,5 @@ export default defineConfig([
       }],
     },
   },
-]);
+]).map(config => ({ ...config, basePath: __dirname }));
 

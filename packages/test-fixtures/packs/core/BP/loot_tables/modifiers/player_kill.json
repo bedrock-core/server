@@ -1,0 +1,15 @@
+{
+  "id": "core_fixture:player_kill",
+  "target": { "source": "entity_death", "entity": "core_fixture:weapon_target" },
+  "conditions": [{ "condition": "killed_by_player" }, { "condition": "core:has_component", "target": "attacker", "component": "minecraft:player.hunger" }],
+  "pools": [
+    { "conditions": [{ "condition": "match_tool", "item": "minecraft:iron_sword", "durability": 238,
+      "enchantments": [{ "enchantment": "looting", "levels": 2 }] }], "entries": [{ "type": "item", "name": "minecraft:diamond" }] },
+    { "conditions": [{ "condition": "match_tool", "item": "minecraft:bow" }], "entries": [{ "type": "item", "name": "minecraft:copper_ingot" }] }
+  ],
+  "modify_drops": [{ "match": { "item": "minecraft:flint" }, "functions": [
+    { "function": "set_name", "name": "Player kill" },
+    { "function": "set_name", "name": "Held item", "conditions": [{ "condition": "match_tool" }] },
+    { "function": "set_name", "name": "Trophy blade", "conditions": [{ "condition": "core_fixture_peer:allowed", "enabled": true, "toolLabel": "Trophy blade" }] }
+  ] }]
+}

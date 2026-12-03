@@ -1,0 +1,14 @@
+{
+  "format_version": "1.26.50",
+  "minecraft:block": {
+    "description": { "identifier": "core_fixture:loot_ore", "states": { "core_fixture:charged": [false, true] } },
+    "components": {
+      "minecraft:destructible_by_mining": { "seconds_to_destroy": 0.1 },
+      "minecraft:loot": "loot_tables/core_fixture/loot_ore.json"
+    },
+    "permutations": [{
+      "condition": "q.block_state('core_fixture:charged') == 1",
+      "components": { "core_fixture_peer:charged": {} }
+    }]
+  }
+}

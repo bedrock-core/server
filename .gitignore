@@ -10,8 +10,12 @@ node_modules
 !.yarn/versions
 
 # Build outputs
+.artifacts/
 dist
 **/dist
+*.tsbuildinfo
+**/*.tsbuildinfo
+**/.bedrock-core/
 
 # Testing
 coverage

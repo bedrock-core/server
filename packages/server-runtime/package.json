@@ -22,6 +22,18 @@
 	"repository": "github:bedrock-core/server",
 	"type": "module",
 	"exports": {
+		"./loot/support.json": "./src/loot/support.json",
+		"./loot/types": {
+			"types": "./src/loot/data.ts"
+		},
+		"./loot": {
+			"types": "./src/loot/index.ts",
+			"import": "./src/loot/index.ts"
+		},
+		"./loot/publish": {
+			"types": "./src/loot/publish.ts",
+			"import": "./src/loot/publish.ts"
+		},
 		"./i18n": {
 			"types": "./src/i18n/index.ts",
 			"import": "./src/i18n/index.ts"
@@ -74,6 +86,7 @@
 		"coverage": "vitest run --coverage"
 	},
 	"dependencies": {
+		"@bedrock-core/bedrock-types": "~26.50.5",
 		"@bedrock-core/i18n": "workspace:^",
 		"@bedrock-core/observable": "workspace:^",
 		"@bedrock-core/sync": "workspace:^"

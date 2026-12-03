@@ -1,0 +1,12 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:entity": {
+    "description": { "identifier": "core_fixture:weapon_target", "is_summonable": true, "is_spawnable": false },
+    "components": {
+      "minecraft:health": { "value": 1, "max": 1 },
+      "minecraft:physics": { "has_gravity": false },
+      "minecraft:collision_box": { "width": 0.85, "height": 1.9 },
+      "minecraft:loot": { "table": "loot_tables/core_fixture/player_kill.json" }
+    }
+  }
+}

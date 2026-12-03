@@ -51,6 +51,9 @@ jobs:
 
       - run: yarn install --immutable
 
+      - name: Capability unit checks
+        run: yarn workspace @bedrock-core/sync test && yarn test:capabilities && yarn test:capability-spikes && yarn test:watchdog
+
       - name: Read the pinned server version
         id: bds
         run: echo "version=$(jq -r .version bds-runner.json)" >> "$GITHUB_OUTPUT"
@@ -69,12 +72,20 @@ jobs:
       - name: GameTests
         run: yarn test:mc
 
+      - name: Loot GameTests
+        run: yarn test:mc:loot
+
+      - name: Capability GameTests
+        run: yarn test:mc:capabilities
+
       # The server console is the only debugging surface for a CI failure, so keep it either way.
       - name: Upload server logs
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: bds-logs
-          path: server/.bds/logs/**
+          path: |
+            server/.bds/logs/**
+            server/.bds/capability-runtime-evidence/**
           if-no-files-found: warn
           retention-days: 14

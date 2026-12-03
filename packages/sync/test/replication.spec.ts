@@ -108,6 +108,136 @@ afterEach(() => {
 });
 
 describe('SyncNode.replication', () => {
+  it('routes only demanded suffixes through immutable record sources', async () => {
+    const owner = node('prefix_owner');
+    const reader = node('prefix_reader');
+    const read = vi.fn((suffix: string) => ({ suffix, marker: 'prefix_record_payload' }));
+    const source = owner.replication.servePrefix('records/v1/', read);
+
+    await ticks();
+    expect(read).not.toHaveBeenCalled();
+    expect(engine.messages.some(message => message.includes('prefix_record_payload'))).toBe(false);
+    const first = reader.replication.watch(owner.id, owner.bus.instanceId, 'records/v1/a%2Fb');
+    const duplicate = reader.replication.watch(owner.id, owner.bus.instanceId, 'records/v1/a%2Fb');
+    const second = reader.replication.watch(owner.id, owner.bus.instanceId, 'records/v1/other');
+    const unrelated = reader.replication.watch(owner.id, owner.bus.instanceId, 'records/v2/other');
+
+    await ticks();
+    expect(read.mock.calls).toEqual([['a%2Fb'], ['other']]);
+    expect(first.snapshot).toBe(duplicate.snapshot);
+    expect(first.snapshot.get().value).toEqual({ suffix: 'a%2Fb', marker: 'prefix_record_payload' });
+    expect(second.snapshot.get().value).toEqual({ suffix: 'other', marker: 'prefix_record_payload' });
+    expect(unrelated.snapshot.get().status).toBe('missing');
+    source.stop();
+    first.stop();
+    duplicate.stop();
+    second.stop();
+    unrelated.stop();
+  });
+
+  it('withdraws demanded prefix records and returns missing to late readers', async () => {
+    const owner = node('withdraw_prefix_owner');
+    const reader = node('withdraw_prefix_reader');
+    const read = vi.fn((suffix: string) => ({ suffix }));
+    const source = owner.replication.servePrefix('records/withdraw/', read);
+
+    await ticks();
+    const first = reader.replication.watch(owner.id, owner.bus.instanceId, 'records/withdraw/known');
+
+    await ticks();
+    expect(first.snapshot.get().status).toBe('ready');
+    source.stop();
+    source.stop();
+    await ticks();
+    expect(first.snapshot.get().status).toBe('missing');
+    first.stop();
+    const late = reader.replication.watch(owner.id, owner.bus.instanceId, 'records/withdraw/known');
+    const unread = reader.replication.watch(owner.id, owner.bus.instanceId, 'records/withdraw/unread');
+
+    await ticks();
+    expect(late.snapshot.get().status).toBe('missing');
+    expect(unread.snapshot.get().status).toBe('missing');
+    expect(read.mock.calls).toEqual([['known']]);
+    late.stop();
+    unread.stop();
+  });
+
+  it('serves immutable sources only after remote reader demand and shares duplicate watches', async () => {
+    const owner = node('served_owner');
+    const reader = node('served_reader');
+    const read = vi.fn(() => ({ marker: 'request_only_payload', records: ['one', 'two'] }));
+    const served = owner.replication.serve('served_fixture', read);
+
+    await ticks();
+    expect(read).not.toHaveBeenCalled();
+    expect(engine.messages.some(message => message.includes('request_only_payload'))).toBe(false);
+    const first = reader.replication.watch(owner.id, owner.bus.instanceId, 'served_fixture');
+    const second = reader.replication.watch(owner.id, owner.bus.instanceId, 'served_fixture');
+
+    expect(first.snapshot).toBe(second.snapshot);
+    expect(first.snapshot.get().status).toBe('loading');
+    await ticks();
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(first.snapshot.get().value).toEqual({ marker: 'request_only_payload', records: ['one', 'two'] });
+    await ticks(140);
+    expect(read).toHaveBeenCalledTimes(1);
+    served.stop();
+    await ticks();
+    expect(first.snapshot.get().status).toBe('missing');
+    first.stop();
+    second.stop();
+  });
+
+  it('withdraws an unread source without evaluating it or broadcasting its value', async () => {
+    const owner = node('unread_owner');
+    const reader = node('unread_reader');
+    const read = vi.fn(() => ({ marker: 'never_requested_payload' }));
+    const served = owner.replication.serve('unread_fixture', read);
+
+    await ticks();
+    engine.messages = [];
+    served.stop();
+    served.stop();
+    await ticks();
+    expect(read).not.toHaveBeenCalled();
+    expect(replicas().filter(envelope => dataOf(envelope).key === 'unread_fixture')).toEqual([]);
+    const late = reader.replication.watch(owner.id, owner.bus.instanceId, 'unread_fixture');
+
+    await ticks();
+    expect(late.snapshot.get().status).toBe('missing');
+    expect(read).not.toHaveBeenCalled();
+    expect(engine.messages.some(message => message.includes('never_requested_payload'))).toBe(false);
+    late.stop();
+  });
+
+  it('keeps request-only source generations separate after a withdrawal and replacement', async () => {
+    const owner = node('replacement_owner');
+    const reader = node('replacement_reader');
+    const previous = owner.replication.serve('replacement_fixture', () => ({ label: 'old' }));
+
+    await ticks();
+    const old = reader.replication.watch(owner.id, owner.bus.instanceId, 'replacement_fixture');
+
+    await ticks();
+    const oldGeneration = old.snapshot.get().generation;
+
+    previous.stop();
+    old.stop();
+    const read = vi.fn(() => ({ label: 'new' }));
+    const current = owner.replication.serve('replacement_fixture', read);
+
+    await ticks();
+    expect(read).not.toHaveBeenCalled();
+    const replacement = reader.replication.watch(owner.id, owner.bus.instanceId, 'replacement_fixture');
+
+    await ticks();
+    expect(replacement.snapshot.get().generation).toBeGreaterThan(oldGeneration);
+    expect(replacement.snapshot.get().value).toEqual({ label: 'new' });
+    expect(old.snapshot.get().status).toBe('stopped');
+    current.stop();
+    replacement.stop();
+  });
+
   it('shares watches, requests once and releases retained values after the last handle stops', async () => {
     const owner = node('owner');
     const reader = node('reader');

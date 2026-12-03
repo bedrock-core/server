@@ -3,7 +3,7 @@ import runtimePackage from '../package.json' with { type: 'json' };
 /** The installed runtime package version advertised during discovery and host election. */
 export const RUNTIME_VERSION = runtimePackage.version;
 
-/** Authored v3 Minecraft manifest with pack-owned Core identity and integration rules. */
+/** Authored v3 Minecraft manifest with pack-owned @bedrock-core identity and integration rules. */
 export interface AddonManifest {
   readonly format_version: number;
   readonly namespace: string;
@@ -29,12 +29,13 @@ export interface AddonManifest {
     readonly entry?: string;
   }[];
   readonly dependencies?: readonly {
-    /** Namespace reference; Builder resolves local pack identities and Core requirements. */
+    /** Namespace reference; Builder resolves local pack identities and @bedrock-core requirements. */
     readonly namespace?: string;
     readonly uuid?: string;
     readonly version?: string;
     /** Minecraft scripting API or installed addon package; Builder resolves its native requirement. */
     readonly module_name?: string;
+    readonly optional?: boolean;
   }[];
   readonly optionalDependencies?: AddonManifest['dependencies'];
   readonly metadata?: {
@@ -49,16 +50,6 @@ export interface AddonManifest {
     readonly folder_name: string;
     readonly name: string;
     readonly memory_performance_tier: number;
-  }[];
-  readonly settings?: readonly {
-    readonly type: string;
-    readonly text: string;
-    readonly name?: string;
-    readonly default?: boolean | number | string;
-    readonly options?: readonly { readonly name: string; readonly text: string }[];
-    readonly min?: number;
-    readonly max?: number;
-    readonly step?: number;
   }[];
   readonly has_education_metadata?: boolean;
   readonly thumbnail?: string;

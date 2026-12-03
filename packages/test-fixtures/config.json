@@ -1,0 +1,120 @@
+{
+  "$schema": "../../node_modules/@bedrock-core/builder/schemas/config.schema.json",
+  "name": "Bedrock Core Server fixtures",
+  "description": "Native test packs for the Bedrock Core server runtime",
+  "authors": [
+    "DrAv0011"
+  ],
+  "targetVersion": "1.26.50",
+  "packs": {
+    "core_bp": "packs/core/BP",
+    "core_rp": "packs/core/RP",
+    "peer_bp": "packs/peer/BP",
+    "peer_rp": "packs/peer/RP",
+    "capability_runtime_controller": "packs/capability-runtime/controller",
+    "capability_runtime_a": "packs/capability-runtime/a",
+    "capability_runtime_b": "packs/capability-runtime/b",
+    "capability_runtime_c": "packs/capability-runtime/c",
+    "capability_spikes_controller": "packs/capability-spikes/controller",
+    "capability_spikes_a": "packs/capability-spikes/a",
+    "capability_spikes_b": "packs/capability-spikes/b",
+    "capability_spikes_c": "packs/capability-spikes/c",
+    "watchdog_observer": "packs/watchdog/observer",
+    "watchdog_a": "packs/watchdog/a",
+    "watchdog_b": "packs/watchdog/b",
+    "watchdog_c": "packs/watchdog/c"
+  },
+  "bedrockCore": {
+    "formatVersion": "1.0.0",
+    "staging": {
+      "include": [
+        "src"
+      ],
+      "exclude": [
+        "build"
+      ]
+    },
+    "profiles": {
+      "default": {
+        "pretty": {
+          "indent": "tab"
+        },
+        "stages": {
+          "i18n": true
+        },
+        "export": {
+          "core_bp": "%APPDATA%/Minecraft Bedrock/Users/Shared/games/com.mojang/development_behavior_packs/core-server-fixture_bp",
+          "core_rp": "%APPDATA%/Minecraft Bedrock/Users/Shared/games/com.mojang/development_resource_packs/core-server-fixture_rp",
+          "peer_bp": "%APPDATA%/Minecraft Bedrock/Users/Shared/games/com.mojang/development_behavior_packs/core-server-fixture-peer_bp",
+          "peer_rp": "%APPDATA%/Minecraft Bedrock/Users/Shared/games/com.mojang/development_resource_packs/core-server-fixture-peer_rp"
+        }
+      },
+      "build": {
+        "stages": {
+          "i18n": true
+        },
+        "export": {
+          "core_bp": "./build/local/core_bp",
+          "core_rp": "./build/local/core_rp",
+          "peer_bp": "./build/local/peer_bp",
+          "peer_rp": "./build/local/peer_rp"
+        }
+      },
+      "test": {
+        "pretty": {
+          "indent": "tab"
+        },
+        "stages": {
+          "manifest": {
+            "manifestPath": "packs/core/BP/manifest.test.json"
+          },
+          "i18n": true
+        },
+        "export": {
+          "core_bp": "%APPDATA%/Minecraft Bedrock/Users/Shared/games/com.mojang/development_behavior_packs/core-server-fixture_bp",
+          "core_rp": "%APPDATA%/Minecraft Bedrock/Users/Shared/games/com.mojang/development_resource_packs/core-server-fixture_rp",
+          "peer_bp": "%APPDATA%/Minecraft Bedrock/Users/Shared/games/com.mojang/development_behavior_packs/core-server-fixture-peer_bp",
+          "peer_rp": "%APPDATA%/Minecraft Bedrock/Users/Shared/games/com.mojang/development_resource_packs/core-server-fixture-peer_rp"
+        }
+      },
+      "build-test": {
+        "stages": {
+          "manifest": {
+            "manifestPath": "packs/core/BP/manifest.test.json"
+          },
+          "i18n": true
+        },
+        "export": {
+          "core_bp": "./build/test/core_bp",
+          "core_rp": "./build/test/core_rp",
+          "peer_bp": "./build/test/peer_bp",
+          "peer_rp": "./build/test/peer_rp"
+        }
+      },
+      "capability-runtime": {
+        "export": {
+          "capability_runtime_controller": "./build/capability-runtime/controller",
+          "capability_runtime_a": "./build/capability-runtime/a",
+          "capability_runtime_b": "./build/capability-runtime/b",
+          "capability_runtime_c": "./build/capability-runtime/c"
+        }
+      },
+      "capability-spikes": {
+        "export": {
+          "capability_spikes_controller": "./build/capability-spikes/controller",
+          "capability_spikes_a": "./build/capability-spikes/a",
+          "capability_spikes_b": "./build/capability-spikes/b",
+          "capability_spikes_c": "./build/capability-spikes/c"
+        }
+      },
+      "watchdog": {
+        "export": {
+          "watchdog_observer": "./build/watchdog/observer",
+          "watchdog_a": "./build/watchdog/a",
+          "watchdog_b": "./build/watchdog/b",
+          "watchdog_c": "./build/watchdog/c"
+        }
+      }
+    }
+  }
+}

@@ -1,4 +1,13 @@
 {
 	"extends": "../../tsconfig.json",
-	"include": ["bench.ts"]
+	"compilerOptions": {
+		"target": "ES2023",
+		"types": ["node"],
+		"allowImportingTsExtensions": true,
+		"paths": {
+			"@capability-probe/version": ["../server-runtime/src/version.ts"]
+		}
+	},
+	"include": ["bench.ts", "packs/**/*.ts", "src/**/*.ts", "tools/**/*.ts"],
+	"exclude": ["build", "node_modules"]
 }

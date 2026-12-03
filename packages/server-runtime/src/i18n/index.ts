@@ -197,7 +197,7 @@ declare module '@bedrock-core/server-runtime' {
   }
 }
 
-/** Install translation lookup and resolvers. Core publishes local bundles independently. */
+/** Install translation lookup and resolvers. @bedrock-core publishes local bundles independently. */
 export function registerTranslations(): Declaration<TranslationsRegistry> {
   return { install(runtime, lifetime): Installation<TranslationsRegistry> {
     const host = registryOf(runtime);

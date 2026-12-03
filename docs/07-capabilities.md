@@ -1,150 +1,201 @@
-# 07 — Capabilities — *Proposed*
+# Runtime capabilities
 
-Two addons that both ship an energy library must run **one** grid, not two. Bedrock has no shared
-module system, so every addon bundles its own copy of every library: the code is duplicated by
-construction and only the world state can be shared. A capability is that shared thing named — a
-contract several addons implement, with exactly one of them running it and the rest talking to it
-through the same local API.
+A capability is a shared service offered by compatible addons. One elected addon owns all
+of its execution units and runs the implementation in game. Other addons use the same typed API and read replicated state.
+Libraries expose that API through `capability(spec)`, installed by `core.register()`.
 
-Not started. What is below is the shape and the questions that have to be measured before any of
-it is written. How a capability plugs into `register()` — the declaration contract, the election
-helper, the owner-namespace state — is the workspace root `PLAN.md` §2.4.
+Capabilities are exported from `@bedrock-core/server` and `@bedrock-core/server-runtime`.
 
-## The concern it names
-
-`core.service()` answers *what can this runtime do* — Config, Navigation, Guides. That
-is per runtime, and most extensions stop there. A capability answers a different question: *who
-runs the world's energy grid*. It survives the addon that started it being removed, it must not
-run twice, and every addon that ships the library has to see the same state through its own copy
-of the code.
-
-A capability needs its own owner-selection policy and handover protocol. Addon
-discovery and registry compatibility provide identity and metadata; simulation
-ownership must be scoped to the capability.
-
-## Local first, shared only where it must be
-
-Most extensions are **local** and stay local. An addon's config is its own — the registry, the
-values and the screens belong to it, nothing is elected, and no other realm ever draws its
-settings. Pressing another addon in the list hands the player to THAT addon's list page, a
-sibling screen in its own pack, and everything from there — its config, its guide — is served by
-the addon that owns it. What crosses a realm is navigation, not settings: the screen references
-an addon publishes so a key resolves, and values a peer asks for by rpc.
-
-A capability is the exception, for state no addon can own alone: an energy grid, a fluid network,
-a physics world, heat. Election is reserved for those. The test is not "is it shared code" but
-*would two of these running at once be wrong*.
-
-## The shape
-
-A capability is a field of the one `register()` call, like config or guides. The library exports
-a declaration factory built over the floor's `capability(spec)`, itself a `Declaration`:
+## Declare a service
 
 ```ts
-// the addon
-const { energy } = core.register({ manifest, energy: registerEnergy({ implementation: '1.4.0' }) });
+import { capability, core } from '@bedrock-core/server';
+import manifest from './manifest.json';
 
-energy.grid.at(pos).charge;   // read — from the mirror, local, no round trip
-await energy.connect(a, b);   // topology — may cross a realm boundary
-energy.flow(pos, 40);         // per-tick — never crosses one
+const number = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value);
 
-// @bedrock-core/energy
-export const registerEnergy = (options: { implementation: string }) => capability({
-  id: 'core:energy',                        // namespaced like feeds, services and rpc methods
-  contract: 2,                              // MAJOR — a different major is a different capability
-  implementation: options.implementation,   // MINOR — decides which compatible copy runs
-  state: energyState,                       // the shared tree the owner writes, everyone mirrors
-  tick: grid => grid.step(),                // runs in the owner only
-  failover: 'adopt',                        // see below — each capability declares its own
+const { counter } = core.register({
+  manifest,
+  counter: capability({
+    id: 'demo:counter',
+    contract: 1,
+    profile: 'counter-v1',
+    implementation: '1.0.0',
+    accept: { command: number, checkpoint: number, snapshot: number, result: number },
+    worker: (_context, checkpoint) => {
+      let value = checkpoint ?? 0;
+      return {
+        command: (amount, context) => {
+          context.assertActive();
+          value += amount;
+          return value;
+        },
+        checkpoint: () => value,
+        snapshot: () => value,
+        stop: () => {},
+      };
+    },
+  }),
 });
+
+async function incrementMachine() {
+  if (counter.status.get() !== 'ready') { return; }
+  await counter.create('machine-42');
+  return counter.request('machine-42', 1);
+}
 ```
 
-The call site is identical in every addon whether or not this realm won the election.
+A consumer uses the same identity, profile and guards, and omits `implementation` and `worker`.
+It receives the same handle without offering an implementation. A provider supplies
+a local worker factory. All compatible providers participate in election;
+only the winner prepares and executes units.
 
-### Rules
+Each contract/profile is declared once per runtime, including after its handle is stopped.
+Restart the runtime to install a fresh incarnation. Declarations are disposed by `Runtime.stop()`;
+`core.capabilities.define(spec)` is also available to libraries that manage installation directly.
 
-1. **Major is identity.** `core:energy@1` and `core:energy@2` are different capabilities, elected
-   separately. Incompatible majors coexist instead of corrupting one another.
-2. **Minor decides the winner.** Among compatible copies the newest implementation runs,
-   with a stable namespace tie-break.
-3. **Reads are local, writes are owned.** The owner writes the capability's shared tree; every
-   realm mirrors it. A read is a mirror lookup and costs nothing.
-4. **Fast path never crosses a realm.** Energy *flow* runs every tick and is computed by the owner
-   inside its own tick; *connecting* a machine to the grid is a topology change and may take a
-   round trip. A capability that cannot express that split is not ready to be one.
-5. **One capability, one owner — not one owner for everything.** Election is per capability, so
-   energy and physics can be owned by different addons, which is also how the load spreads.
+## Compatibility and readiness
 
-## Failover is the capability's own problem
+The identity is `id` + positive contract major + exact `profile`. The profile names the engine
+and checkpoint encoding that can exchange state. It is independent of implementation version.
+Among live providers in that group, the highest implementation semver wins; equal versions
+use the lowest addon namespace. Election is scoped to each capability's compatibility group.
 
-An owner can disappear at any time — its addon is removed, its realm unloads. What happens next is
-not something the floor can decide for a grid it knows nothing about, so each capability declares
-it:
+`providers` lists compatible implementations, their addon/incarnation and unit capacity. `coordinator` holds the selected addon, incarnation and leadership term.
+Both are read-only observables. `status` is `discovering`, `unavailable`, `ready` or `stopped`.
+No provider means unavailable; the consumer never elects itself as a fallback.
 
-- **`adopt`** — the state is durable and the new owner continues from it. Needs a fence (below).
-- **`rebuild`** — the state is derivable from the world (blocks, entities) and the new owner
-  recomputes it. Slower, needs no durability.
-- **`drop`** — the capability simply stops until an owner returns. Correct for anything cosmetic.
+A candidate waits `settleTicks` (default 10) after the selected candidate changes. It asks discovered
+participants, including consumers, for retained directories before publishing a new term, so an incomplete local
+snapshot is not treated as an empty service. A lower-ranked provider arriving does not interrupt
+an active coordinator. An unreachable participant can delay readiness until discovery removes
+it. This is an explicit startup policy, not a universal addon-loading deadline.
 
-Whatever the policy, a **fence** is required: a generation counter bumped at every election, with
-writes carrying the generation they were made under. A write from a deposed owner arriving late is
-rejected rather than applied. Without it, failover silently corrupts the state it was meant to
-save.
+## Units and workers
 
-Proposed 2026-09-14 (`PLAN.md` §2.4): the state lives under `core-capability/<id>/…` in the
-OWNER's own namespace, and the election names which namespace every realm reads. Sync applies a
-namespace's writes only from the node whose id it is, so a deposed owner's late write lands where
-nobody reads — the fence falls out of ownership, with no counter and no change to
-`ownedNamespaces`. `adopt` then means: copy the previous owner's last mirrored keys into your own
-namespace, and continue.
+`create(unit, checkpoint?)` routes to the elected provider and is idempotent for an active
+unit. Every unit belongs to that provider; admission fails when its limits are reached.
+Standby addons do not absorb excess units. The factory allocates an inactive unit; only
+publication of its assignment enables commands and ticks.
 
-## Startup churn
+An assignment contains the unit, elected addon/incarnation/leadership term, executing
+addon/incarnation and generation. The elected and executing addon are the same. Compare
+the complete token. Restarted addon namespaces use fresh transport incarnations and state keys.
 
-Addons load at different times, and the election is a pure function of the registry: every peer
-that appears re-runs it. A world with ten addons can therefore hand one capability's ownership
-over several times in the first few seconds, each time a newer implementation shows up.
+Logical units retain separate state, command queues and checkpoints. They are not an addon
+load-balancing API. `close(unit)` freezes/drains and releases a unit without requiring its
+application checkpoint to serialize.
 
-That is correct behaviour and it is also when handover is cheapest — early owners hold little or
-no state. It still constrains the design in two ways:
+The factory must not mutate the world while its context is inactive. `command` receives the
+assignment, caller identity/sequence, `isActive()` and `assertActive()`. Check the guard after
+any await and immediately before world effects. `tick` is synchronous; asynchronous work belongs
+in commands or in library-managed jobs with the same guard. `checkpoint`, `snapshot` and `stop`
+are synchronous. Application errors pause the worker; `failure` exposes the local error and the
+mirrored view is marked paused when a valid snapshot is available.
 
-1. **A handover must be safe to repeat.** Whatever `failover` does, it happens N times at startup,
-   not once. `rebuild` that walks the world is wrong if it runs ten times; `adopt` must be
-   idempotent.
-2. **Expensive work waits for quiet.** A capability should not start ticking or building state on
-   the frame it wins — it should settle first, by a window of no registry change. How long that
-   window is, and whether it is a count of ticks or a signal from the registry, is unmeasured.
+## Commands and local reads
 
-The alternative — sticky ownership, where the first owner keeps it — is rejected: it makes which
-implementation runs depend on load order, so the same world behaves differently between sessions.
+`request(unit, command, options?)` routes directly to the currently assigned worker. Requests
+execute in arrival order for that unit. The library defines simulation steps, barriers and
+late-command semantics inside its command/checkpoint types. Different units do not share a
+command queue. A unit does not tick or publish while its commands are draining.
 
-## What has to be measured first
+A command id is the caller addon/incarnation plus a monotonic sequence. Use `commandId()` and
+pass the same id when explicitly retrying the same payload. No automatic retries occur.
+Recent results migrate with cooperative checkpoints. Reusing an id with a different payload
+is rejected. After result eviction, the high-water sequence rejects replay instead of applying
+it again; the old result is no longer available. Lower out-of-order sequences are rejected.
+Rebuilding a unit explicitly starts a new command history.
 
-Four spikes, each settling one thing this page assumes. Under the owner-namespace proposal, 1 is
-not needed and 3 reduces to proving that `State.droppedForeign` counts a non-owner's delta; 2
-becomes per-key delta volume at 20 t/s; 4 is unchanged.
+Checkpoint transfer retains the newest cached results that fit alongside the checkpoint,
+caller sequence records and prepare-message metadata. Older results may expire at handover;
+their sequence records still reject replay instead of executing the command again.
 
-1. **Can a namespace's owner change at runtime?** `ownedNamespaces` is fixed when the node starts,
-   and sync's late-join snapshot exchange answers for owned namespaces only. Hand a namespace from
-   one realm to another and see whether every peer agrees afterwards.
-2. **What does a crossing write cost at tick rate?** Measure an rpc round trip per mutation against
-   a batched one, at 20 t/s, with the grid sizes a real addon has. This is what decides whether
-   rule 4 is a guideline or a hard boundary.
-3. **Is a fenced write actually rejected?** Force a failover with a slow write in flight and prove
-   the old generation is refused.
-4. **How long is startup churn?** Count the ownership handovers a capability sees in a world of
-   ten addons, and how long after the last one the registry goes quiet. That number is the settle
-   window.
+Timeouts are tick based (80 ticks by default). They stop the caller's wait, not remote execution.
+An asynchronous handler that fails or loses its assignment can have partially changed application
+state. Its command is not automatically repeated. Library recovery determines what is usable.
 
-Until 1 and 3 have numbers, `failover: 'adopt'` is a hypothesis.
+`state(unit)` returns a read-only observable of `{ assignment, paused, snapshot }`, or `undefined`
+when no current publication exists. Reads use the local mirror and carry replication delay.
+Snapshots from retired assignments cannot become the selected unit's state. All four value
+categories have library-provided runtime guards; payloads must be finite JSON.
 
-## Open questions
+`authorize(operation, unit, client)` can reject `create`, `close` and `request` before effects.
+By default, registered addons may call the shared service. Command handlers also receive the
+caller identity. These are cooperative protocol checks, not isolation from hostile pack code.
 
-- **Data skew.** Election picks the newest writer, so an older reader must tolerate a tree written
-  by a newer minor. That is an encoding rule — decided once, enforced by the library, not the floor.
-- **Load distribution.** Per-capability election spreads owners across addons, but nothing balances
-  them deliberately. Whether that needs to be more than incidental is unknown until something owns
-  two expensive capabilities at once.
-- **Discovery for a capability nobody implements.** An addon that needs energy and finds no
-  implementation should degrade, not throw. `registry.onDependenciesSatisfied` and
-  `features.add({ condition })` already express exactly this and should be the answer rather than a
-  new one.
+## Recovery
+
+Owner loss, provider withdrawal or a coordinator change pauses affected units. `recoverable`
+contains the retained assignment inventory. Creating the same name again requires a recovery
+policy. The elected provider calls `recover(unit, policy, checkpoint?)`. The same operation can recover
+a faulted unit while its provider remains elected:
+
+| Policy | Behavior |
+| --- | --- |
+| `adopt` | Requires a reachable old worker to freeze/drain and export a compatible checkpoint, then transfers it with command history |
+| `rebuild` | Explicitly constructs replacement application state from the supplied checkpoint or the library's default; old state and command history are discarded |
+| `drop` | Explicitly forgets the reserved unit and releases a reachable old worker |
+
+`adopt` is cooperative transfer, not crash recovery from a mirrored snapshot. Checkpoint durability,
+loading from `core.db`, reconstructing from blocks/entities and automatically choosing a policy
+belong to the library. A library can observe readiness/recovery inventory and apply its policy.
+There is no automatic takeover of an unknown execution state.
+
+Discovery and mirrored tokens are not consensus, an exclusive lease or a transaction around
+Minecraft world effects. Divergent membership views may disagree temporarily. Filtering a stale
+reply cannot undo an effect already applied. Rebuild/drop after an unreachable owner therefore
+require a library policy appropriate to its world effects.
+
+## Admission, publication and scheduling
+
+| Option | Default |
+| --- | --- |
+| `limits.maxUnits` | 32 active/reserved units at the coordinator |
+| `limits.maxPending` | 32 combined control/command requests in this declaration |
+| `limits.maxClients` | 32 retained caller incarnations per unit |
+| `limits.historySize` | 128 recent command results, also constrained by the payload byte budget |
+| `limits.maxPayloadBytes` | 32768 UTF-8 bytes, including protocol/checkpoint metadata |
+| `limits.publishEveryTicks` | 4 ticks; coalesces local changes into snapshots |
+| `core.capabilities.configure({ tickBudgetMs })` | 4 ms shared soft budget for automatic tick tasks in this runtime |
+
+Limits are positive integers up to 1024, except the payload maximum of 262144 bytes. At most
+64 contract/profile declarations may be installed in one runtime. Directory admission checks
+its byte budget before preparing a worker. A checkpoint needs room for command history as well
+as its application data. Exceeding a bound rejects admission instead of silently truncating work.
+
+Tick tasks use round-robin scheduling across capabilities. The scheduler checks elapsed wall time
+between tasks and can defer remaining units; it cannot interrupt a callback. Libraries decide
+how to handle deferred simulation steps. `core.capabilities.metrics` reports tick-task elapsed
+time, executed tasks and deferred tasks. Coordination, RPC handlers and other addon code are
+outside this scheduling budget. This is not a watchdog override or a hard runtime-time limit.
+
+## Worker definitions
+
+`defineCapabilityWorker()` validates an implementation's identity and wire guards.
+`bindCapabilityWorker()` supplies services owned by the elected addon, such as
+Minecraft terrain access. The resulting `worker` factory installs local units;
+all their ticks run synchronously inside that addon's runtime.
+
+## Validation
+
+The [feasibility probes](spikes/S9-capability-feasibility.md) measure the underlying transport,
+ownership and scheduling primitives. The [watchdog comparisons](spikes/S10-watchdog-budgets.md)
+measure per-pack timing separately from aggregate CPU throughput. Both are synthetic fixtures,
+independent of the runtime capability acceptance suite below.
+
+```powershell
+corepack yarn test:capabilities
+corepack yarn test:mc:capabilities
+```
+
+The native suite builds a controller and three worker packs through the `capability-runtime`
+profile in `packages/test-fixtures`. The packs export to `packages/test-fixtures/build/capability-runtime/`.
+BDS uses the `capability-runtime` test instance on port 19152.
+`.bds/capability-runtime-evidence/latest.json` records test verdicts, script hashes,
+BDS version, evidence markers and transcript path. Missing verdicts or uncaught script errors
+fail acceptance. `build:capabilities` builds without launching BDS.
+
+- [Game loops and timed callbacks](https://learn.microsoft.com/en-us/minecraft/creator/documents/scripting/system-run-guide?view=minecraft-bedrock-stable)
+- [Bedrock Wiki engine environment](https://wiki.bedrock.dev/scripting/api-environment)

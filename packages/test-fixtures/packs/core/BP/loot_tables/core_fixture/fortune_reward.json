@@ -1,0 +1,20 @@
+{
+  "pools": [{
+    "rolls": 1,
+    "conditions": [
+      { "condition": "core:table_bonus", "enchantment": "minecraft:fortune", "chances": [0, 0, 1] },
+      { "condition": "core:time_check", "clock": "minecraft:overworld", "period": 24000, "value": { "min": 0, "max": 23999 } }
+    ],
+    "entries": [{
+      "type": "item", "name": "minecraft:emerald",
+      "functions": [
+        { "function": "core:apply_bonus", "enchantment": "minecraft:fortune", "formula": "minecraft:binomial_with_bonus_count",
+          "parameters": { "extra": 90, "probability": 1 } },
+        { "function": "core:limit_count", "limit": { "max": 80 } },
+        { "function": "core:filtered", "item_filter": { "item": "minecraft:emerald", "count": 80 },
+          "on_pass": { "function": "core_fixture_peer:stamp", "label": "Fortune reward" },
+          "on_fail": [{ "function": "core:discard" }] }
+      ]
+    }]
+  }]
+}

@@ -1,0 +1,21 @@
+{
+  "pools": [
+    { "rolls": 1, "entries": [{ "type": "loot_table", "name": "loot_tables/core_fixture/peer_reference.json" }] },
+    {
+      "rolls": 1,
+      "conditions": [
+        { "condition": "match_tool", "item": "minecraft:iron_pickaxe" },
+        { "condition": "core_fixture:in_dimension", "id": "minecraft:overworld" }
+      ],
+      "entries": [{
+        "type": "item", "name": "minecraft:copper_ingot",
+        "functions": [{ "function": "core_fixture:record_context", "label": "Mined copper" }]
+      }]
+    },
+    {
+      "rolls": 1,
+      "conditions": [{ "condition": "core_fixture:in_dimension", "id": "minecraft:nether" }],
+      "entries": [{ "type": "item", "name": "minecraft:gold_nugget" }]
+    }
+  ]
+}

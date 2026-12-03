@@ -1,5 +1,6 @@
 build/
 .bedrock-core/
+.fixture-*.json
 
 .yarn/*
 !.yarn/patches
