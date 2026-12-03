@@ -2,7 +2,7 @@
 # Dedicated Server. Kept off every-push because it downloads a ~200 MB server and takes minutes;
 # opt in with the `run-mc-tests` label on a PR, or let it run on main.
 #
-# The fixture build uses the pinned Builder checkout.
+# Build and server tooling install from npm.
 name: GameTests (BDS)
 
 on:
@@ -49,9 +49,6 @@ jobs:
           cache: yarn
           cache-dependency-path: server/yarn.lock
 
-      - uses: ./server/.github/actions/prepare-bedrock-types
-        with:
-          fixture-builder: 'true'
       - run: yarn install --immutable
 
       - name: Capability unit checks

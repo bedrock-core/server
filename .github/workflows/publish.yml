@@ -13,6 +13,9 @@ name: Release
 # Only the publishable libraries are installed, with `yarn workspaces focus`, so
 # the GameTest fixtures stay out of a release.
 #
+# Nothing is checked out beside this repo: every dependency resolves from the
+# registry, including the published BDS runner used by the test fixtures.
+#
 # NOTE: opening the Version PR needs "Allow GitHub Actions to create and approve
 # pull requests" enabled under Settings → Actions → General. If that is off,
 # pass a PAT via the action's `github-token` input instead.
@@ -60,7 +63,6 @@ jobs:
           cache: 'yarn'
           cache-dependency-path: server/yarn.lock
 
-      - uses: ./server/.github/actions/prepare-bedrock-types
       - name: Install the publishable libraries only
         run: yarn workspaces focus @bedrock-core/server @bedrock-core/sync @bedrock-core/server-runtime
 
@@ -106,7 +108,6 @@ jobs:
           registry-url: 'https://registry.npmjs.org'
           scope: '@bedrock-core'
 
-      - uses: ./server/.github/actions/prepare-bedrock-types
       - name: Install the publishable libraries only
         run: yarn workspaces focus @bedrock-core/server @bedrock-core/sync @bedrock-core/server-runtime
 
