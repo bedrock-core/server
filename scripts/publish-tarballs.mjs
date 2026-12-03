@@ -99,11 +99,8 @@ for (const row of ordered) {
 	}
 
 	const tarball = join(outDir, `${name.replace(/[@/]/g, '_')}.tgz`);
-	const prerelease = version.split('+')[0].match(/^\d+\.\d+\.\d+-([a-z][a-z0-9-]*)(?:\.|$)/i);
-	const tag = prerelease ? ['--tag', prerelease[1]] : [];
-
 	run('yarn', ['workspace', name, 'pack', '--out', tarball], { stdio: 'inherit' });
-	run('npm', ['publish', tarball, ...tag], { stdio: 'inherit' });
+	run('npm', ['publish', tarball], { stdio: 'inherit' });
 	console.log(`publish ${name}@${version}`);
 	published++;
 }
