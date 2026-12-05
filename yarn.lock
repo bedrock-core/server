@@ -201,8 +201,8 @@ __metadata:
     typescript-eslint: "npm:*"
     vitest: "npm:*"
   peerDependencies:
-    "@minecraft/server": ">=2.9.0 || >=2.10.0-0"
-    "@minecraft/vanilla-data": 1.26.50 || 1.26.60 || 1.26.70-preview.26
+    "@minecraft/server": ~2.10.0 || ~2.11.0 || 2.12.0-rc.1.26.70-preview.26 || 2.13.0-beta.1.26.70-preview.26 || 2.13.0-rc.1.27.0-preview.20 || 2.14.0-beta.1.27.0-preview.20
+    "@minecraft/vanilla-data": 1.26.50 || 1.26.60 || 1.26.70-preview.26 || 1.27.0-preview.20
   languageName: unknown
   linkType: soft
 
@@ -218,8 +218,8 @@ __metadata:
     typescript-eslint: "npm:*"
     vitest: "npm:*"
   peerDependencies:
-    "@minecraft/server": ">=2.9.0 || >=2.10.0-0"
-    "@minecraft/vanilla-data": 1.26.50 || 1.26.60 || 1.26.70-preview.26
+    "@minecraft/server": ~2.10.0 || ~2.11.0 || 2.12.0-rc.1.26.70-preview.26 || 2.13.0-beta.1.26.70-preview.26 || 2.13.0-rc.1.27.0-preview.20 || 2.14.0-beta.1.27.0-preview.20
+    "@minecraft/vanilla-data": 1.26.50 || 1.26.60 || 1.26.70-preview.26 || 1.27.0-preview.20
   languageName: unknown
   linkType: soft
 
@@ -236,9 +236,9 @@ __metadata:
     typescript-eslint: "npm:*"
     vitest: "npm:*"
   peerDependencies:
-    "@minecraft/server": ">=2.0.0"
-    "@minecraft/server-ui": ">=2.1.0"
-    "@minecraft/vanilla-data": 1.26.50 || 1.26.60 || 1.26.70-preview.26
+    "@minecraft/server": ~2.10.0 || ~2.11.0 || 2.12.0-rc.1.26.70-preview.26 || 2.13.0-beta.1.26.70-preview.26 || 2.13.0-rc.1.27.0-preview.20 || 2.14.0-beta.1.27.0-preview.20
+    "@minecraft/server-ui": ~2.2.0 || ~2.3.0 || 2.4.0-rc.1.26.70-preview.26 || 2.5.0-beta.1.26.70-preview.26 || 2.5.0-rc.1.27.0-preview.20 || 2.6.0-beta.1.27.0-preview.20
+    "@minecraft/vanilla-data": 1.26.50 || 1.26.60 || 1.26.70-preview.26 || 1.27.0-preview.20
   peerDependenciesMeta:
     "@minecraft/server":
       optional: true
@@ -264,7 +264,7 @@ __metadata:
     typescript-eslint: "npm:*"
     vitest: "npm:*"
   peerDependencies:
-    "@minecraft/server": ">=2.9.0 || >=2.10.0-0"
+    "@minecraft/server": ~2.10.0 || ~2.11.0 || 2.12.0-rc.1.26.70-preview.26 || 2.13.0-beta.1.26.70-preview.26 || 2.13.0-rc.1.27.0-preview.20 || 2.14.0-beta.1.27.0-preview.20
   languageName: unknown
   linkType: soft
 
@@ -318,8 +318,8 @@ __metadata:
     typescript-eslint: "npm:*"
     vitest: "npm:*"
   peerDependencies:
-    "@minecraft/server": ">=2.9.0 || >=2.10.0-0"
-    "@minecraft/vanilla-data": 1.26.50 || 1.26.60 || 1.26.70-preview.26
+    "@minecraft/server": ~2.10.0 || ~2.11.0 || 2.12.0-rc.1.26.70-preview.26 || 2.13.0-beta.1.26.70-preview.26 || 2.13.0-rc.1.27.0-preview.20 || 2.14.0-beta.1.27.0-preview.20
+    "@minecraft/vanilla-data": 1.26.50 || 1.26.60 || 1.26.70-preview.26 || 1.27.0-preview.20
   languageName: unknown
   linkType: soft
 
@@ -336,8 +336,8 @@ __metadata:
     typescript-eslint: "npm:*"
     vitest: "npm:*"
   peerDependencies:
-    "@minecraft/server": ">=2.9.0 || >=2.10.0-0"
-    "@minecraft/vanilla-data": 1.26.50 || 1.26.60 || 1.26.70-preview.26
+    "@minecraft/server": ~2.10.0 || ~2.11.0 || 2.12.0-rc.1.26.70-preview.26 || 2.13.0-beta.1.26.70-preview.26 || 2.13.0-rc.1.27.0-preview.20 || 2.14.0-beta.1.27.0-preview.20
+    "@minecraft/vanilla-data": 1.26.50 || 1.26.60 || 1.26.70-preview.26 || 1.27.0-preview.20
   languageName: unknown
   linkType: soft
 
@@ -953,40 +953,40 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@minecraft/server-gametest@npm:1.0.0-beta.1.26.50-stable":
-  version: 1.0.0-beta.1.26.50-stable
-  resolution: "@minecraft/server-gametest@npm:1.0.0-beta.1.26.50-stable"
+"@minecraft/server-gametest@npm:1.0.0-beta.1.26.60-stable":
+  version: 1.0.0-beta.1.26.60-stable
+  resolution: "@minecraft/server-gametest@npm:1.0.0-beta.1.26.60-stable"
   peerDependencies:
     "@minecraft/common": ^1.0.0
-    "@minecraft/server": ^1.17.0 || ^2.0.0 || ^2.11.0-beta.1.26.50-stable
-  checksum: 10c0/fe34487099a10f2e8727a22f45016e645d607ef8f3388446bd53dff6273a529dc4300081ab65d5e2f4a09026f8c4c44f1346d6b6776180bd8ddffa4c0e3ca05f
+    "@minecraft/server": ^1.17.0 || ^2.0.0 || ^2.12.0-beta.1.26.60-stable
+  checksum: 10c0/cb7072a46f9b3f967516a7876f72fe5a52c3608c0f9b097dfd6847f3cb88002cbacfbd943b50992e81f5fd8602b23b72067bde27f663f18f378232f91287795e
   languageName: node
   linkType: hard
 
-"@minecraft/server-ui@npm:2.2.0":
-  version: 2.2.0
-  resolution: "@minecraft/server-ui@npm:2.2.0"
+"@minecraft/server-ui@npm:2.3.0":
+  version: 2.3.0
+  resolution: "@minecraft/server-ui@npm:2.3.0"
   peerDependencies:
     "@minecraft/common": ^1.0.0
     "@minecraft/server": ^2.0.0
-  checksum: 10c0/b1f681251c6be04b45780602f8b04c0c12a2f02c7f9c9a2de93be8816a847107f4fd3533c9529ee73e37acd4fea7455ba74d415e16e527b70507b88a76dc529f
+  checksum: 10c0/8cb65c153e069b83fde22582c0f0a3d688a653c10fe4699d3bddccddec29bce24293a1fd2f00f83a71454e7b020ae7f9875c0d66351c75cffd6e3fa3343cd835
   languageName: node
   linkType: hard
 
-"@minecraft/server@npm:2.10.0":
-  version: 2.10.0
-  resolution: "@minecraft/server@npm:2.10.0"
+"@minecraft/server@npm:2.11.0":
+  version: 2.11.0
+  resolution: "@minecraft/server@npm:2.11.0"
   peerDependencies:
     "@minecraft/common": ^1.2.0
     "@minecraft/vanilla-data": ">=1.20.70"
-  checksum: 10c0/47c19918332d362c7ab051de035e90abc5ac2653a68a98d21de5fbb8c6145edf8b0c4ffaf541971a35016b912d12a4d991c3a4b825325565ea4fef6f6447fe6a
+  checksum: 10c0/4acfed489ea70e554a15a9745787ef13641c8b20524a7de1d84b46dee71b135080fb523e6cc1fb8aa1f9cb2fcbaab6e633fe745ec6e457445aaa729bb2bc4f02
   languageName: node
   linkType: hard
 
-"@minecraft/vanilla-data@npm:1.26.50":
-  version: 1.26.50
-  resolution: "@minecraft/vanilla-data@npm:1.26.50"
-  checksum: 10c0/79aa52266213e2a39dc7c29c4293358ca8511979571fe19ab87b63606341b10825b8e19c93fcf7a907460bc9dc27faf1d9fa4a1877867ab81987c4b7bd76ce22
+"@minecraft/vanilla-data@npm:1.26.60":
+  version: 1.26.60
+  resolution: "@minecraft/vanilla-data@npm:1.26.60"
+  checksum: 10c0/49e3c5b3c69eb50bdd5f59dafe1c91837d9e4328e7c1d5bdd175e6df8bd4ca58ddf8e409b69aaf9f9591c70b739ec9c1821d4027a7a19916233a46e06c6e9157
   languageName: node
   linkType: hard
 
