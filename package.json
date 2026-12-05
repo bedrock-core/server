@@ -56,7 +56,7 @@
 		"@minecraft/vanilla-data": "1.26.50",
 		"@eslint/js": "^10.0.1",
 		"@eslint/json": "^2.0.0",
-		"@stylistic/eslint-plugin": "^5.10.0",
+		"@stylistic/eslint-plugin": "^6.0.0",
 		"eslint": "^10.5.0",
 		"eslint-plugin-minecraft-linting": "^2.0.12",
 		"globals": "^17.7.0",
