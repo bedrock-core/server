@@ -134,6 +134,10 @@ export function componentReader(bundles: readonly PublishedLoot[]): ComponentRea
 
     for (const records of Object.values(bundle)) {
       someLootNode(records, (node) => {
+        if (node.condition === 'killed_by_player_or_pets' || node.condition === 'minecraft:killed_by_player_or_pets') {
+          request('attacker', 'minecraft:is_tamed');
+        }
+
         if (node.condition === 'core:has_component' && (node.target === 'this' || node.target === 'attacker' || node.target === 'block')) {
           request(node.target, node.component);
         }

@@ -109,7 +109,7 @@ export function installLoot(serialized?: string): Declaration<InstalledLoot> {
     const owner = runtime.id;
     const data = owned(serialized === undefined ? {} : JSON.parse(serialized), owner);
     const view = runtime.install(defineRegistry(registry, { entries: { [owner]: data } }));
-    const deaths = new Map<string, { expires: number; context: LootContext; shared: boolean; rules: Result<DropRule[]> }>();
+    const deaths = new Map<string, { expires: number; context: LootContext; candidates?: DropRule[]; rules: Result<DropRule[]> }>();
     let pending = true;
     let publication = data;
     let bundles: PublishedLoot[] = [data];
@@ -209,7 +209,7 @@ export function installLoot(serialized?: string): Declaration<InstalledLoot> {
     });
     lifetime.defer(observeLoot({ owner, hasSteps: () => hasSteps, finish: (item, key, context) => localRoll.finish(item, key, context), report }));
     const capability = runtime.capabilities.define({
-      id: 'core:loot', contract: 1, profile: 'loot-events-v2', implementation: '2.7.0',
+      id: 'core:loot', contract: 1, profile: 'loot-events-v2', implementation: '2.8.0',
       limits: { maxUnits: 1 },
       accept: { command: empty, checkpoint: empty, snapshot: empty, result: empty },
       worker(context) {
@@ -346,11 +346,12 @@ export function installLoot(serialized?: string): Declaration<InstalledLoot> {
         const location = deadEntity.location;
         const context = at(deathContext(deadEntity, damageSource, scores, components), dimension, location);
         const rules = bySource.entity_death.get(deadEntity.typeId, context.entityComponents);
-        const matched = active() ? matchEntityRules(rules ?? [], context, deadEntity.id + '/' + system.currentTick) : [];
+        const enabled = active() && world.gameRules.doMobLoot;
+        const matched = enabled ? matchEntityRules(rules ?? [], context, deadEntity.id + '/' + system.currentTick) : [];
 
-        deaths.set(deadEntity.id, { context, rules: matched, shared: Boolean(rules?.length), expires: system.currentTick + deathWindow });
+        deaths.set(deadEntity.id, { context, rules: matched, candidates: rules, expires: system.currentTick + deathWindow });
 
-        if (active()) {
+        if (enabled) {
           observe(deadEntity.typeId, () => next(matched, (selected) => {
             if (world.gameRules.doMobLoot) { return spawnBonuses(dimension, location, selected, context); }
           }));
@@ -418,8 +419,8 @@ export function installLoot(serialized?: string): Declaration<InstalledLoot> {
       if (!death && (!entity.isValid || (!hasSteps && (!bySource.entity_drop.has(entity.typeId) || !active())))) { return; }
 
       const context = death?.context ?? at(entityContext(entity, scores, entityState(entity, components), components), entity.dimension, entity.location);
-      const candidates = death ? undefined : bySource.entity_drop.get(entity.typeId, context.entityComponents);
-      const shared = death?.shared ?? Boolean(candidates?.length);
+      const candidates = death ? death.candidates : bySource.entity_drop.get(entity.typeId, context.entityComponents);
+      const shared = Boolean(candidates?.length);
 
       if (shared && !active() && capability.assignments.get().some(value => value.unit === lootEventUnit)) { return; }
 
@@ -443,6 +444,9 @@ export function installLoot(serialized?: string): Declaration<InstalledLoot> {
           const key = lootMark(stack);
 
           if ((key && !key.startsWith(owner + ':') && !(active() && shared)) || (!key && (!shared || !active()))) { continue; }
+
+          // A pending bonus condition must not claim and respawn an unrelated vanilla item.
+          if (!key && !candidates?.some(rule => rule.canModify(stack.typeId))) { continue; }
 
           deliverGround(item, stack, key, () => next(rules, (selected) => {
             if (!key) { return applyDropRules(stack, selected, context); }

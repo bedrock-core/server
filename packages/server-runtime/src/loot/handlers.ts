@@ -3,6 +3,7 @@ import { isRecord } from '../guards';
 import type { Runtime } from '../runtime';
 import type { InstallationLifetime } from '../library';
 import type { HandlerRouter, LootExtensions } from './compile';
+import { lootTransferName, lootTransferSlots } from './contract';
 import { lootId, someLootNode, type LootContext, type LootRecord, type PublishedLoot } from './data';
 import { siteOf, synchronousRolls, type Result } from './evaluation';
 
@@ -91,19 +92,19 @@ export function routeHandlers(runtime: Runtime, lifetime: InstallationLifetime, 
 
     const entity = transfer && world.getEntity(transfer);
 
-    if (transfer && (!entity || entity.typeId !== current + ':__core_loot_transfer_v1')) { throw new Error('Loot transfer is unavailable'); }
+    if (transfer && (!entity || entity.typeId !== current + ':' + lootTransferName)) { throw new Error('Loot transfer is unavailable'); }
 
     const slots = entity ? entity.getComponent('inventory')?.container : undefined;
-    const tool = slots?.getItem(1);
+    const tool = slots?.getItem(lootTransferSlots.tool);
     const context = tool ? { ...request.context, tool } : request.context;
 
     if (kind === 'condition') { return condition(node, context); }
 
-    const input = slots?.getItem(0);
+    const input = slots?.getItem(lootTransferSlots.item);
 
     if (!slots || !input) { throw new Error('Missing selected loot stack'); }
 
-    slots.setItem(0, transform(node, input, context));
+    slots.setItem(lootTransferSlots.item, transform(node, input, context));
 
     return true;
   }));
@@ -129,17 +130,17 @@ export function routeHandlers(runtime: Runtime, lifetime: InstallationLifetime, 
           const location = site?.location ?? context.origin ?? dimension.getPlayers()[0]?.location ?? world.getDefaultSpawnLocation();
 
           // The transfer entity ID is provided by the installed add-on at runtime.
-          const spawner = dimension as { spawnEntity(id: `${string}:__core_loot_transfer_v1`, location: Vector3): Entity };
+          const spawner = dimension as { spawnEntity(id: `${string}:${typeof lootTransferName}`, location: Vector3): Entity };
 
-          transfer = spawner.spawnEntity(`${provider}:__core_loot_transfer_v1`, location);
+          transfer = spawner.spawnEntity(`${provider}:${lootTransferName}`, location);
           transfers.add(transfer);
           const slots = transfer.getComponent('inventory')?.container;
 
           if (!slots) { throw new Error('Missing native loot transfer inventory'); }
 
-          if (item) { slots.setItem(0, item); }
+          if (item) { slots.setItem(lootTransferSlots.item, item); }
 
-          if (tool) { slots.setItem(1, tool); }
+          if (tool) { slots.setItem(lootTransferSlots.tool, tool); }
         }
 
         const accepted = await channel.node.rpc.request(provider, moduleId, {
@@ -154,7 +155,7 @@ export function routeHandlers(runtime: Runtime, lifetime: InstallationLifetime, 
 
         if (item && !slots) { throw new Error('Loot transfer inventory is unavailable'); }
 
-        return { accepted, item: item && slots?.getItem(0) };
+        return { accepted, item: item && slots?.getItem(lootTransferSlots.item) };
       } finally {
         if (transfer) {
           transfers.delete(transfer);

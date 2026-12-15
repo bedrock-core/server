@@ -3,22 +3,18 @@ import { core, type Runtime } from '../runtime';
 import { installLoot, type LootOptions, type LootService } from './service';
 
 export type {
-  LootCondition,
   LootConditionRegistry,
   LootContext,
   LootData,
-  LootEntry,
   LootEquipmentSlot,
-  LootFunction,
   LootFunctionRegistry,
   LootItemModifier,
   LootModifier,
-  LootPool,
   LootPredicate,
   LootRange,
-  LootTable,
   ScriptLootCondition,
   ScriptLootFunction,
+  ScriptLootTable,
 } from './data';
 
 export type { LootOptions, LootService } from './service';

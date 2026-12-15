@@ -25,6 +25,7 @@ interface Settings {
 
 /** The stubs are not engine classes, so the typed `for()` is widened for these tests. */
 interface LooseDb {
+  stop(): void;
   collection<T extends object>(
     name: string,
     options: { schema: Schema<T>; accept?: Rule; require?: Requirements },
@@ -36,6 +37,87 @@ function db(world = new WorldStub()): { world: WorldStub; db: LooseDb; log: Retu
 
   return { world, db: createDb({ world, namespace: 'ns', log }), log };
 }
+
+describe('storage namespaces', () => {
+  const options = { schema: schema<{ value: number }>() };
+
+  it.each([
+    ['world', (world: WorldStub): WorldStub => world],
+    ['player', (): EntityStub => new EntityStub('p', 'minecraft:player')],
+    ['entity', (): EntityStub => new EntityStub('e', 'minecraft:armor_stand')],
+    ['slot', (): SlotStub => new SlotStub(new ItemStackStub('minecraft:diamond_sword', 1))],
+    ['dimension', (): DimensionStub => new DimensionStub('minecraft:overworld')],
+    ['vanilla block', (): BlockStub => new BlockStub('minecraft:stone', { x: 1, y: 2, z: 3 }, { id: 'overworld' }, undefined)],
+    ['block entity', (): BlockStub => new BlockStub('papi:elevator', { x: 1, y: 2, z: 3 }, { id: 'overworld' }, new ComponentStub())],
+  ] as const)('isolates same-named collections on a %s across reopen and delete', (_, makeTarget) => {
+    const world = new WorldStub();
+    const target = makeTarget(world);
+    const open = (namespace: string): LooseDb => createDb({ world, namespace });
+    const a = open('economy'), b = open('machines');
+
+    a.collection('settings', options).for(target).set({ value: 1 });
+    b.collection('settings', options).for(target).set({ value: 2 });
+    a.stop();
+    b.stop();
+
+    const reopenedA = open('economy'), reopenedB = open('machines');
+    const left = reopenedA.collection('settings', options);
+    const right = reopenedB.collection('settings', options);
+
+    expect(left.for(target).get()).toEqual({ value: 1 });
+    expect(right.for(target).get()).toEqual({ value: 2 });
+    left.for(target).delete();
+    right.forget(target);
+    expect(left.for(target).get()).toBeUndefined();
+    expect(right.for(target).get()).toEqual({ value: 2 });
+    expect(left.size).toBe(0);
+    expect(right.size).toBe(target === world || target instanceof SlotStub ? 0 : 1);
+    reopenedA.stop();
+    reopenedB.stop();
+  });
+
+  it('keeps unscoped block data separate from reads, writes and deletes', () => {
+    const { db: store } = db();
+    const component = new ComponentStub();
+    const block = new BlockStub('papi:elevator', { x: 1, y: 2, z: 3 }, { id: 'overworld' }, component);
+    const settings = store.collection('settings', options);
+    const raw = '{"v":1,"d":{"value":9}}';
+
+    component.set('settings:doc', raw);
+    expect(settings.for(block).get()).toBeUndefined();
+    settings.for(block).set({ value: 1 });
+    expect(component.get('settings:doc')).toBe(raw);
+    settings.for(block).delete();
+    expect(component.get('settings:doc')).toBe(raw);
+  });
+
+  it('keeps separators in a namespace distinct from collection names and literal escapes', () => {
+    const world = new WorldStub();
+    const open = (namespace: string): LooseDb => createDb({ world, namespace });
+    const block = new BlockStub('papi:elevator', { x: 1, y: 2, z: 3 }, { id: 'overworld' }, new ComponentStub());
+    const entity = new EntityStub('e', 'ns:mob');
+    const a = open('a');
+    const first = a.collection('b:settings', options);
+    const b = open('a:b').collection('settings', options);
+    const c = open('a%3Ab').collection('settings', options);
+
+    first.for(block).set({ value: 1 });
+    b.for(block).set({ value: 2 });
+    c.for(block).set({ value: 3 });
+    first.forget(block);
+    b.forget(block);
+    expect(first.for(block).get()).toEqual({ value: 1 });
+    expect(b.for(block).get()).toEqual({ value: 2 });
+    const direct = a.collection('b:entity::settings', options);
+
+    direct.for(entity).set({ value: 4 });
+    open('a:entity::b').collection('settings', options).for(entity).set({ value: 5 });
+    direct.forget(entity);
+    expect(direct.for(entity).get()).toEqual({ value: 4 });
+    a.collection('b:index:settings', options).for(entity).set({ value: 6 });
+    expect(open('a:index:b').collection('settings', options).size).toBe(0);
+  });
+});
 
 describe('documents on own hosts', () => {
   it('reads undefined, then the written document, then a patched one', () => {
@@ -158,7 +240,7 @@ describe('documents on own hosts', () => {
     expect(homes.for(b).get()).toBeUndefined();
   });
 
-  it('stores a block entity document on the block itself under the short prefix', () => {
+  it('stores a namespaced block entity document on the block itself', () => {
     const { db: store, world } = db();
     const component = new ComponentStub();
     const block = new BlockStub('papi:elevator', { x: 1, y: 2, z: 3 }, { id: 'overworld' }, component);
@@ -166,7 +248,7 @@ describe('documents on own hosts', () => {
 
     elevators.for(block).set({ configured: true, facing: 'north' });
 
-    expect(component.get('elevators:doc')).toBe('{"v":1,"d":{"configured":true,"facing":"north"}}');
+    expect(component.get('ns:elevators:doc')).toBe('{"v":1,"d":{"configured":true,"facing":"north"}}');
     // Only the index touches the world: the document is on the block.
     expect(world.getDynamicPropertyIds()).toEqual(['core-db:ns:index:elevators:0']);
     expect(world.getDynamicProperty('core-db:ns:index:elevators:0')).toBe('block:overworld:1,2,3:papi:elevator');
@@ -320,6 +402,7 @@ describe('validity', () => {
     const handle = regions.for(nether);
 
     handle.set({ name: 'hell' });
+    store.stop();
 
     const gone: LooseDb = createDb({
       world,

@@ -1,0 +1,5 @@
+{
+  "name": "@fixture/trading-client",
+  "private": true,
+  "type": "module"
+}

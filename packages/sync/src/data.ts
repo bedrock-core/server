@@ -11,7 +11,9 @@ export function cloneData(value: unknown): unknown {
   return encoded.nodes === undefined ? encoded.value : decodeData(encoded.value, encoded.nodes);
 }
 
-const snapshots = new WeakMap<object, unknown>();
+// A proxy strongly references its target. QuickJS can retain a WeakMap key through its value.
+const views = new WeakMap<object, WeakRef<object>>();
+const snapshots = new WeakSet<object>();
 
 const immutable = (): never => { throw new TypeError('API snapshots are read-only'); };
 
@@ -19,9 +21,17 @@ const immutable = (): never => { throw new TypeError('API snapshots are read-onl
 export function freezeData<T>(value: T, opaque?: WeakSet<object>): T;
 
 export function freezeData(value: unknown, opaque?: WeakSet<object>): unknown {
-  if (typeof value !== 'object' || value === null || opaque?.has(value)) { return value; }
+  if (typeof value !== 'object' || value === null) { return value; }
 
-  if (snapshots.has(value)) { return snapshots.get(value); }
+  return freezeGraph(value, opaque, new Map());
+}
+
+function freezeGraph(value: unknown, opaque: WeakSet<object> | undefined, visited: Map<object, object>): unknown {
+  if (typeof value !== 'object' || value === null || opaque?.has(value) || snapshots.has(value)) { return value; }
+
+  const known = visited.get(value);
+
+  if (known) { return known; }
 
   const collection = value instanceof Map || value instanceof Set;
   const date = value instanceof Date;
@@ -29,6 +39,10 @@ export function freezeData(value: unknown, opaque?: WeakSet<object>): unknown {
   let result: object = value;
 
   if (collection || date || view || value instanceof ArrayBuffer) {
+    const existing = views.get(value)?.deref();
+
+    if (existing) { return existing; }
+
     result = new Proxy(value, {
       get(target, key, receiver): unknown {
         if (date && key === Symbol.toStringTag) { return 'Date'; }
@@ -62,32 +76,36 @@ export function freezeData(value: unknown, opaque?: WeakSet<object>): unknown {
     });
   }
 
-  snapshots.set(value, result);
-  snapshots.set(result, result);
-
-  if (result !== value) { snapshotSources.set(result, value); }
+  visited.set(value, result);
 
   if (value instanceof Map) {
     const entries = [...value];
 
     value.clear();
 
-    for (const [key, item] of entries) { value.set(freezeData(key, opaque), freezeData(item, opaque)); }
+    for (const [key, item] of entries) { value.set(freezeGraph(key, opaque, visited), freezeGraph(item, opaque, visited)); }
   } else if (value instanceof Set) {
     const items = [...value];
 
     value.clear();
 
-    for (const item of items) { value.add(freezeData(item, opaque)); }
+    for (const item of items) { value.add(freezeGraph(item, opaque, visited)); }
   } else if (!date && !view && !(value instanceof ArrayBuffer)) {
     for (const [key, item] of Object.entries(value)) {
-      const frozen = freezeData(item, opaque);
+      const frozen = freezeGraph(item, opaque, visited);
 
       if (frozen !== item) { Object.defineProperty(value, key, { value: frozen, enumerable: true, configurable: true, writable: true }); }
     }
   }
 
   if (!view) { Object.freeze(value); }
+
+  if (result !== value) {
+    views.set(value, new WeakRef(result));
+    snapshotSources.set(result, new WeakRef(value));
+  }
+
+  snapshots.add(result);
 
   return result;
 }

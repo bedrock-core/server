@@ -119,6 +119,87 @@ describe('migration', () => {
   });
 });
 
+describe('quarantine recovery', () => {
+  it('preserves a malformed chunk header verbatim', () => {
+    const { entity, store } = onEntity();
+    const key = 'core-db:ns:entity::balances:doc';
+
+    entity.setDynamicProperty(key, '#broken');
+    expect(store.read('doc')).toBeUndefined();
+    expect(entity.getDynamicProperty(key + '#bad')).toBe('#broken');
+    expect(entity.getDynamicProperty(key)).toBeUndefined();
+  });
+
+  it('keeps the original on a block entity without space for both copies', () => {
+    const component = new ComponentStub();
+    const log = vi.fn<(message: string) => void>();
+    const store = createDocumentStore<Doc>(prefixed(componentHost(component), 'ns:settings:'), { collection: 'settings', log });
+    const raw = '!'.repeat(600);
+
+    component.set('ns:settings:doc', raw);
+    expect(store.read('doc')).toBeUndefined();
+    expect(component.get('ns:settings:doc')).toBe(raw);
+    expect(component.get('ns:settings:doc#bad')).toBeUndefined();
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(log).toHaveBeenCalledWith(expect.stringMatching(/settings.*not JSON.*original/i));
+  });
+
+  it('keeps a document that fits the block budget when the quarantine key would exceed it', () => {
+    const component = new ComponentStub();
+    const store = createDocumentStore<Doc>(componentHost(component), { collection: 'settings', log: vi.fn() });
+    const raw = 'x'.repeat(COMPONENT_BUDGET - 'doc'.length);
+
+    component.set('doc', raw);
+    expect(store.read('doc')).toBeUndefined();
+    expect(component.get('doc')).toBe(raw);
+    expect(component.get('doc#bad')).toBeUndefined();
+  });
+
+  it('keeps the original chunks until the entire copy can be read back', () => {
+    const { entity, store } = onEntity();
+    const key = 'core-db:ns:entity::balances:doc';
+    const first = 'x'.repeat(DIRECT_BUDGET);
+
+    entity.setDynamicProperty(key, '#2');
+    entity.setDynamicProperty(key + '#0', first);
+    entity.setDynamicProperty(key + '#1', 'tail');
+    vi.spyOn(entity, 'setDynamicProperties').mockImplementationOnce(() => {
+      entity.setDynamicProperty(key + '#bad', '#2');
+      entity.setDynamicProperty(key + '#bad#0', first);
+    });
+
+    expect(store.read('doc')).toBeUndefined();
+    expect(entity.getDynamicProperty(key)).toBe('#2');
+    expect(entity.getDynamicProperty(key + '#0')).toBe(first);
+    expect(entity.getDynamicProperty(key + '#1')).toBe('tail');
+
+    expect(store.read('doc')).toBeUndefined();
+    expect(entity.getDynamicProperty(key + '#bad#0')).toBe(first);
+    expect(entity.getDynamicProperty(key + '#bad#1')).toBe('tail');
+    expect(entity.getDynamicProperty(key)).toBeUndefined();
+    expect(entity.getDynamicProperty(key + '#0')).toBeUndefined();
+    expect(entity.getDynamicProperty(key + '#1')).toBeUndefined();
+  });
+
+  it('keeps the verified copy and reports a failure to remove the source', () => {
+    const { entity, store, log } = onEntity();
+    const key = 'core-db:ns:entity::balances:doc';
+    const raw = '{"v":9,"d":{}}';
+    const write = entity.setDynamicProperty.bind(entity);
+
+    entity.setDynamicProperty(key, raw);
+    vi.spyOn(entity, 'setDynamicProperty').mockImplementation((id, value) => {
+      if (id === key && value === undefined) { throw new Error('removal failed'); }
+
+      write(id, value);
+    });
+    expect(store.read('doc')).toBeUndefined();
+    expect(entity.getDynamicProperty(key)).toBe(raw);
+    expect(entity.getDynamicProperty(key + '#bad')).toBe(raw);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('removal failed'));
+  });
+});
+
 describe('budget', () => {
   it('chunks a document past the per-value cap on a direct host and reassembles it', () => {
     const { entity, store } = onEntity();

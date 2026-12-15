@@ -34,7 +34,7 @@ import { fill, merge, type DeepPartial } from './merge';
 import { DbBudgetError, DbTargetError } from './errors';
 import { directHost, prefixed, type Capabilities, type DirectDp, type DpHost } from './host';
 import { createIndexSet, type IndexSet } from './indexed';
-import { createResolver, type Accepted, type Classifier, type Resolution, type Resolver, type TargetKind } from './resolve';
+import { createResolver, storageNamespace, type Accepted, type Classifier, type Resolution, type Resolver, type TargetKind } from './resolve';
 
 /** What `db.collection()` takes beside the name. */
 export interface CollectionOptions<T extends object, Target, R extends Requirements> {
@@ -155,8 +155,8 @@ export function parseBlockIdentity(identity: string): { dimensionId: string; x: 
 }
 
 /**
- * What `coalesce` and the index need from the engine, wired only when the first coalescing
- * collection is made so a db without one costs nothing per tick.
+ * The host schedules writes and can stop the database when its world closes.
+ * Entity hooks are only needed by coalescing collections.
  */
 export interface Lifecycle {
   /** Run `flush` once, later in this tick or next — `system.run` in the engine. */
@@ -167,7 +167,9 @@ export interface Lifecycle {
    * Without a clock every operation re-resolves.
    */
   tick?(): number;
-  /** Called once; `loaded` must be called with every entity that loads, `leaving` with every player about to leave. */
+  /** Register a synchronous final stop, including databases with only deferred index writes. */
+  onShutdown?(stop: () => void): Unsubscribe;
+  /** Report returning entities and targets about to leave while their properties are still accessible. */
   attach(hooks: { loaded(target: unknown): void; leaving(target: unknown): void }): Unsubscribe;
 }
 
@@ -175,7 +177,7 @@ export interface Lifecycle {
 export interface DbOptions {
   /** The world: proxied documents and the indexes live on it. */
   world: DirectDp;
-  /** The addon's namespace — the first segment of every key on the world. */
+  /** The database namespace, shared by its documents and indexes. */
   namespace: string;
   classify?: Classifier;
   locate?: Locator;
@@ -191,7 +193,8 @@ export interface Db {
   /** Flush pending writes and release hooks, scheduled work and subscriptions. Idempotent. */
   stop(): void;
   /**
-   * A collection of documents. The document type rides the schema, the target type rides the
+   * Declares a collection. Throws if the name already has a live owner in this world and namespace.
+   * The document type rides the schema, the target type rides the
    * acceptor — any storable target when there is none — and `require` is checked against what that
    * target type can do:
    * `db.collection('elevators', { schema: schema<Elevator>(), accept: blockTypes('papi:elevator'), require: { own: true } })`.
@@ -744,24 +747,27 @@ class CollectionImpl<T extends object> implements Collection<T, unknown> {
 
   /** Write the dirty documents — all, or one key — parking those whose entity is away; then the index. */
   flush(only?: string): void {
-    for (const [key, entry] of [...this.dirty]) {
-      if (only !== undefined && key !== only) {
-        continue;
-      }
+    if (only === undefined) {
+      for (const [key, entry] of [...this.dirty]) { this._flushOne(key, entry); }
+    } else {
+      const entry = this.dirty.get(only);
 
-      this.dirty.delete(key);
-
-      const resolution = this._flushTarget(entry);
-
-      if (resolution === undefined) {
-        this.parked.set(key, { doc: entry.doc, until: Date.now() + this.shared.parkFor });
-        continue;
-      }
-
-      this.storeFor(resolution).write(DOC, entry.doc);
+      if (entry !== undefined) { this._flushOne(only, entry); }
     }
 
     this.index.flush();
+  }
+
+  private _flushOne(key: string, entry: Dirty<T>): void {
+    const resolution = this._flushTarget(entry);
+
+    if (resolution === undefined) {
+      this.parked.set(key, { doc: entry.doc, until: Date.now() + this.shared.parkFor });
+    } else {
+      this.storeFor(resolution).write(DOC, entry.doc);
+    }
+
+    this.dirty.delete(key);
   }
 
   /** An entity came back: write its parked document, and drop parked documents past their time. */
@@ -853,9 +859,14 @@ class CollectionImpl<T extends object> implements Collection<T, unknown> {
 
 // ─── The db ────────────────────────────────────────────────────────────────────
 
+/** Independent database lifetimes can share a namespace, but each collection owns one cache and index. */
+const liveCollections = new WeakMap<DirectDp, Set<string>>();
+
 /** A db over any world with the six-method ABI; `@bedrock-core/db/minecraft` wires the engine's. */
 export function createDb(options: DbOptions): Db {
   const { world, namespace } = options;
+  const names = liveCollections.get(world) ?? new Set<string>();
+  const ownershipKey = (name: string): string => JSON.stringify([namespace, name]);
   const resolver = createResolver({ world, namespace, classify: options.classify });
   const collections: CollectionImpl<object>[] = [];
   const lifecycle = options.lifecycle;
@@ -863,8 +874,11 @@ export function createDb(options: DbOptions): Db {
   let flushScheduled = false;
   let stopped = false;
   let releaseHooks: Unsubscribe | undefined;
+  let releaseShutdown: Unsubscribe | undefined;
   const pending = new Set<Unsubscribe>();
   const subscriptions = new Set<Unsubscribe>();
+
+  liveCollections.set(world, names);
 
   const assertActive = (): void => {
     if (stopped) { throw new Error('[db] database is stopped'); }
@@ -899,7 +913,7 @@ export function createDb(options: DbOptions): Db {
   };
 
   const flushAll = (key?: string): void => {
-    flushScheduled = false;
+    if (key === undefined) { flushScheduled = false; }
 
     for (const collection of collections) {
       collection.flush(key);
@@ -909,7 +923,7 @@ export function createDb(options: DbOptions): Db {
   const shared: Shared = {
     subscriptions,
     assertActive,
-    namespace,
+    namespace: storageNamespace(namespace),
     resolver,
     locate: options.locate ?? structuralLocator,
     worldHost: directHost(world, { readableWhenUnloaded: true }),
@@ -937,9 +951,15 @@ export function createDb(options: DbOptions): Db {
           }
         },
         leaving: (target): void => {
-          if (stopped) { return; }
+          if (stopped || !flushScheduled) { return; }
 
-          flushAll(keyOf(target));
+          const key = keyOf(target);
+
+          if (key === undefined) { return; }
+
+          for (const collection of collections) {
+            if (collection.dirty.has(key)) { collection.flush(key); }
+          }
         },
       });
       attached = true;
@@ -960,7 +980,7 @@ export function createDb(options: DbOptions): Db {
     },
   };
 
-  return {
+  const db: Db = {
     resolver,
 
     stop(): void {
@@ -972,6 +992,10 @@ export function createDb(options: DbOptions): Db {
       const release = (callback: () => void): void => {
         try { callback(); } catch (error) { failures.push(error); }
       };
+
+      if (releaseShutdown !== undefined) { release(releaseShutdown); }
+
+      releaseShutdown = undefined;
 
       if (releaseHooks !== undefined) { release(releaseHooks); }
 
@@ -987,17 +1011,32 @@ export function createDb(options: DbOptions): Db {
 
       for (const collection of collections) { release(() => collection.flush()); }
 
+      for (const collection of collections) { names.delete(ownershipKey(collection.name)); }
+
       if (failures.length > 0) { throw new AggregateError(failures, 'database cleanup failed'); }
     },
 
     collection<T extends object, Target, R extends Requirements>(name: string, collectionOptions: CollectionOptions<T, Target, R>): Collection<T, Target> {
       assertActive();
-      // The acceptor's brand is compile-time only; at runtime every collection handles `unknown`.
-      const impl = new CollectionImpl<T>(shared, name, collectionOptions as CollectionOptions<T, unknown, Requirements>); // eslint-disable-line @typescript-eslint/no-unsafe-type-assertion
+      const key = ownershipKey(name);
 
-      collections.push(impl as unknown as CollectionImpl<object>); // eslint-disable-line @typescript-eslint/no-unsafe-type-assertion
+      if (names.has(key)) {
+        throw new Error(`[db] Namespace '${namespace}' already has an active collection '${name}'. Reuse the collection or stop its owner first.`);
+      }
 
-      return impl;
+      names.add(key);
+
+      try {
+        // The acceptor's brand is compile-time only; at runtime every collection handles `unknown`.
+        const impl = new CollectionImpl<T>(shared, name, collectionOptions as CollectionOptions<T, unknown, Requirements>); // eslint-disable-line @typescript-eslint/no-unsafe-type-assertion
+
+        collections.push(impl as unknown as CollectionImpl<object>); // eslint-disable-line @typescript-eslint/no-unsafe-type-assertion
+
+        return impl;
+      } catch (error) {
+        names.delete(key);
+        throw error;
+      }
     },
 
     flush: (target): void => {
@@ -1023,4 +1062,8 @@ export function createDb(options: DbOptions): Db {
       }
     },
   };
+
+  releaseShutdown = lifecycle?.onShutdown?.(db.stop);
+
+  return db;
 }

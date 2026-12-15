@@ -60,6 +60,8 @@ gametest('sync_replication_snapshots', (test) => {
   const exact = BigInt('9007199254740993');
   const value = new Map<string, unknown>([['text', text], ['exact', exact], ['items', new Set(['stone'])]]);
   let watch: ReplicaSubscription | undefined;
+  let previous: WeakRef<object> | undefined;
+  let detail: WeakRef<object> | undefined;
 
   owner.start();
   const publication = owner.replication.publish('fixture', value);
@@ -77,21 +79,29 @@ gametest('sync_replication_snapshots', (test) => {
       test.assert(snapshot?.status === 'ready' && received instanceof Map, 'the late watch receives the chunked structured publication');
 
       if (received instanceof Map) {
+        previous = new WeakRef(received);
         const items: unknown = received.get('items');
 
         test.assert(received.get('text') === text && received.get('exact') === exact && items instanceof Set && items.has('stone'), 'replicated collections and exact numbers retain their values');
       }
 
-      publication.set('updated');
+      publication.set({ version: 'updated' });
     })
     .thenIdle(12)
     .thenExecute(() => {
-      test.assert(watch?.snapshot.get().value === 'updated', 'broadcast replacements update the retained snapshot');
+      const updated = watch?.snapshot.get().value;
+
+      test.assert(typeof updated === 'object' && updated !== null && 'version' in updated && updated.version === 'updated', 'broadcast replacements update the retained snapshot');
+
+      if (typeof updated === 'object' && updated !== null) { detail = new WeakRef(updated); }
+
+      test.assert(previous !== undefined && previous.deref() === undefined, 'the replaced collection snapshot is released');
       publication.stop();
     })
     .thenIdle(12)
     .thenExecute(() => {
       test.assert(watch?.snapshot.get().status === 'missing', 'withdrawal clears the remote value');
+      test.assert(detail !== undefined && detail.deref() === undefined, 'the withdrawn plain snapshot is released');
       owner.replication.publish('fixture', 'replacement');
     })
     .thenIdle(12)

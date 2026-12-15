@@ -110,13 +110,41 @@ export function createEngineResolver(namespace: string): Resolver {
   return createResolver({ world, namespace, classify: engineClassifier });
 }
 
-/**
- * What coalescing collections need from the engine: one flush per tick through `system.run`, an
- * entity's return through `entityLoad`, a ready player through `playerSpawn`, and pending player
- * writes in `beforeEvents.playerLeave` — where a dynamic-property write is still allowed (measured). Nothing
- * here subscribes until the first coalescing collection asks.
- */
+const shutdownTasks = new Set<() => void>();
+let shuttingDown = false;
+
+function shutdown(): void {
+  const errors: unknown[] = [];
+
+  shuttingDown = true;
+
+  try {
+    for (const stop of shutdownTasks) {
+      try { stop(); } catch (error) { errors.push(error); }
+    }
+  } finally {
+    shuttingDown = false;
+  }
+
+  if (errors.length > 0) { throw new AggregateError(errors, 'database shutdown failed'); }
+}
+
+/** One shutdown listener per addon. Only coalescing collections need entity events. */
 export const engineLifecycle: Lifecycle = {
+  onShutdown(stop): Unsubscribe {
+    if (shuttingDown) { throw new Error('[db] cannot open a database during shutdown'); }
+
+    if (shutdownTasks.size === 0) { system.beforeEvents.shutdown.subscribe(shutdown); }
+
+    shutdownTasks.add(stop);
+
+    return (): void => {
+      if (shutdownTasks.delete(stop) && !shuttingDown && shutdownTasks.size === 0) {
+        system.beforeEvents.shutdown.unsubscribe(shutdown);
+      }
+    };
+  },
+
   schedule(flush): Unsubscribe {
     const task = system.run(flush);
 
@@ -152,8 +180,14 @@ export const engineLifecycle: Lifecycle = {
       const onLeave = world.beforeEvents.playerLeave.subscribe(({ player }) => { leaving(player); });
 
       releases.push(() => { world.beforeEvents.playerLeave.unsubscribe(onLeave); });
+      const onRemove = world.beforeEvents.entityRemove.subscribe(({ removedEntity }) => {
+        if (removedEntity.isValid) { leaving(removedEntity); }
+      });
 
-      return detach;
+      releases.push(() => { world.beforeEvents.entityRemove.unsubscribe(onRemove); });
+
+      // The engine discards its listeners when the world closes. Unsubscribe is restricted there.
+      return (): void => { if (!shuttingDown) { detach(); } };
     } catch (error) {
       try { detach(); } catch (cleanupError) {
         throw new AggregateError([error, cleanupError], 'database engine setup and cleanup failed', { cause: cleanupError });
@@ -164,7 +198,7 @@ export const engineLifecycle: Lifecycle = {
   },
 };
 
-/** A db over the engine's world, with its classifier, locator and lifecycle hooks; what `core.db` is. */
+/** Opens addon-local storage. Stop it explicitly to release its collections before world shutdown. */
 export function createEngineDb(namespace: string, log?: (message: string) => void): Db {
   return createDb({ world, namespace, classify: engineClassifier, locate: engineLocator, lifecycle: engineLifecycle, log });
 }

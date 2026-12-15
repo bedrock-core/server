@@ -1,0 +1,15 @@
+{
+  "format_version": 3,
+  "namespace": "fixture_catalog",
+  "header": {
+    "name": "Trading Catalog",
+    "description": "Catalog entries for trading",
+    "uuid": "8b42ea72-79ed-4923-8f18-af3f33a0cb00",
+    "version": "1.0.0",
+    "min_engine_version": "1.26.50"
+  },
+  "modules": [
+    { "type": "script", "uuid": "ff48d4cb-381d-4422-a885-7b6fc0799c11", "version": "1.0.0", "entry": "scripts/main.ts", "language": "javascript" }
+  ],
+  "dependencies": [{ "module_name": "@minecraft/server", "version": "2.10.0" }]
+}

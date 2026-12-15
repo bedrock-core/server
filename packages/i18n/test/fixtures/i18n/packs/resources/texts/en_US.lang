@@ -1,0 +1,2 @@
+# Native entity labels are also available to the runtime resolver.
+entity.ranger_lodge:ranger.name=Park Ranger

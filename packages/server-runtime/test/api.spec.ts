@@ -9,10 +9,8 @@ import { decodeWire, encodeBatch } from '../../sync/src/wire';
 import { encodeEnvelope } from '../../sync/src/envelope';
 import { BUS_CHANNEL, MessageType } from '../../sync/src/constants';
 import { defineRegistry, registryReference, Registry, type Declaration, type Installation, type RegistryAccessor, type RegistryDefinition } from '../src/library';
-import { translations, registerTranslations, publishTranslations } from '../src/i18n';
 import { getLoot, registerLoot, type LootService } from '../src/loot';
 import { registerGeneratedPackLoot } from '../src/loot/publish';
-import { createI18n, createResourceBundle } from '@bedrock-core/i18n';
 
 const engine = vi.hoisted(() => {
   class Entity {
@@ -471,103 +469,6 @@ describe('public package peers over the Runtime transport', () => {
       && 'label' in value && typeof value.label === 'string',
   };
 
-  it('publishes translation bundles without consuming peers and acquires them through the i18n library accessor', async () => {
-    const owner = runtime();
-    const reader = runtime();
-    const unused = runtime();
-
-    owner.register({ manifest: manifest('provider') });
-    reader.register({ manifest: manifest('reader'), translations: registerTranslations() });
-    unused.register({ manifest: manifest('unused') });
-    publishTranslations(owner, createResourceBundle('provider', { en_US: { private: 'selective-translation-secret' } }));
-    await ticks(16);
-    expect(engine.messages.join('')).toContain('selective-translation-secret');
-    expect(owner).not.toHaveProperty('translations');
-    expect(owner).not.toHaveProperty('db');
-    const resolve = translations(reader).forLocale('en_US');
-
-    await ticks(16);
-    expect(resolve('provider.private')).toBe('selective-translation-secret');
-    publishTranslations(owner, createResourceBundle('provider', { en_US: { private: 'replacement' } }));
-    await ticks(12);
-    expect(resolve('provider.private')).toBe('replacement');
-    reader.stop();
-    expect(resolve('provider.private')).toBeUndefined();
-    expect(() => translations(reader)).toThrow('not registered');
-  });
-
-  it('automatically publishes built-in translations without installing or accessing their reader', async () => {
-    const i18n = await import('@bedrock-core/i18n');
-    const bundle = createResourceBundle('provider', { en_US: { automatic: 'automatic-publisher-only-value' } });
-
-    vi.spyOn(i18n, 'currentI18n').mockReturnValue(createI18n(bundle, { asDefault: false }));
-    const owner = runtime();
-
-    owner.register({ manifest: manifest('provider') });
-    await ticks(12);
-    expect(engine.messages.join('')).toContain('automatic-publisher-only-value');
-    expect(owner.registry.self?.registries.map(value => value.id)).toContain('core:translations');
-    expect(owner.service('core:translations')).toBeUndefined();
-    expect(() => translations(owner)).toThrow('not registered');
-  });
-
-  it('cancels default translation publication when the runtime stops before its deferred bootstrap', async () => {
-    const i18n = await import('@bedrock-core/i18n');
-    const bundle = createResourceBundle('provider', { en_US: { cancelled: 'cancelled-default-publication' } });
-    const current = vi.spyOn(i18n, 'currentI18n').mockReturnValue(createI18n(bundle, { asDefault: false }));
-    const owner = runtime();
-
-    owner.register({ manifest: manifest('provider') });
-    owner.stop();
-    expect(engine.tasks.size).toBe(0);
-    await ticks(12);
-    expect(current).not.toHaveBeenCalled();
-    expect(engine.messages.join('')).not.toContain('cancelled-default-publication');
-    expect(owner.registered).toBe(false);
-  });
-
-  it('preserves an explicit translation publication made before default bootstrap', async () => {
-    const i18n = await import('@bedrock-core/i18n');
-    const fallback = createResourceBundle('provider', { en_US: { text: 'default-bootstrap-value' } });
-    const explicit = createResourceBundle('provider', { en_US: { text: 'explicit-publication-value' } });
-
-    vi.spyOn(i18n, 'currentI18n').mockReturnValue(createI18n(fallback, { asDefault: false }));
-    const owner = runtime();
-
-    owner.register({ manifest: manifest('provider') });
-    publishTranslations(owner, explicit);
-    await ticks(12);
-    const accessor = owner.install(registerTranslations());
-
-    expect(accessor.own()).toEqual(explicit);
-    expect(accessor.forLocale('en_US')('provider.text')).toBe('explicit-publication-value');
-    expect(engine.messages.join('')).not.toContain('default-bootstrap-value');
-  });
-
-  it('keeps built-in publishing alive after the optional reader is uninstalled', async () => {
-    const owner = runtime();
-    const reader = runtime();
-    const declaration = registerTranslations();
-
-    owner.register({ manifest: manifest('provider'), translations: declaration });
-    reader.register({ manifest: manifest('reader'), translations: registerTranslations() });
-    publishTranslations(owner, createResourceBundle('provider', { en_US: { text: 'first' } }));
-    await ticks(12);
-    const resolve = translations(reader).forLocale('en_US');
-
-    expect(resolve('provider.text')).toBe('first');
-    owner.uninstall(declaration);
-    expect(owner.service('core:translations')).toBeUndefined();
-    publishTranslations(owner, createResourceBundle('provider', { en_US: { text: 'after-reader-removal' } }));
-    await ticks(12);
-    expect(resolve('provider.text')).toBe('after-reader-removal');
-    expect(reader.registry.get('provider')?.registries.map(value => value.id)).toContain('core:translations');
-    const reinstalled = owner.install(registerTranslations());
-
-    expect(reinstalled.own()?.namespace).toBe('provider');
-    expect(reinstalled.forLocale('en_US')('provider.text')).toBe('after-reader-removal');
-  });
-
   it('uses one registered accessor for local writes and compatible external records', async () => {
     const first = runtime();
     const second = runtime();
@@ -1009,6 +910,29 @@ describe('public package peers over the Runtime transport', () => {
     expect(module.API.current.get()).toBe(2);
     expect('set' in object.current).toBe(false);
     expect(() => consumer.api.createModule('owner', {})).toThrow('no generated contract');
+  });
+
+  it('retains the complete namespace when reinstalling a declaration for one export', async () => {
+    const owner = runtime();
+    const consumer = runtime();
+    const first = source();
+    const second = source();
+    const contract = { kind: 'object', members: { first: shape, second: shape } } as const;
+
+    defineApiModule('@fixture/pair', contract, Object.freeze({ first, second }));
+    const declaration = registerModule(first);
+
+    owner.register({ manifest: manifest('owner'), module: declaration });
+    consumer.register({ manifest: manifest('consumer') });
+    const view = consumer.api.createModule('owner', second);
+
+    await ticks();
+    expect(view.current.get()).toBe(2);
+    owner.uninstall(declaration);
+    second.current.set(7);
+    owner.install(declaration);
+    await ticks();
+    expect(view.current.get()).toBe(7);
   });
 
   it('isolates library declaration instances by owner and withdraws only the stopped instance', async () => {

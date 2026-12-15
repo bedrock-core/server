@@ -1,5 +1,6 @@
 import { ItemStack, ItemTypes, TicksPerDay, world, type Entity } from '@minecraft/server';
 import { hasOwnKey } from '../guards';
+import { lootMarker, lootModifierTargets } from './contract';
 import { fields, lootId, lootKinds, record, type LootContext, type LootKind, type LootModifier, type LootRecord, type PublishedLoot } from './data';
 import { matchItem, matchTool, toolLevel } from './tool';
 import { bonusFormula, integer, integerBounds, maxLootCount, probability } from './numbers';
@@ -34,6 +35,7 @@ export interface DropRule {
   readonly priority: number;
   readonly matches: Condition;
   readonly roll: Roll;
+  readonly canModify: (type: string) => boolean;
   readonly modify: Transform;
   readonly equip?: (entity: Entity) => void;
 }
@@ -45,14 +47,12 @@ interface CompiledLoot {
   finish(item: ItemStack, key: string, context: LootContext): Result<ItemStack[]>;
 }
 
-const markerPrefix = '§0@bedrock-core/loot/';
-
 export function lootMark(item: ItemStack): string | undefined {
   const line = item.getLore()[0];
 
-  if (!line?.startsWith(markerPrefix)) { return undefined; }
+  if (!line?.startsWith(lootMarker)) { return undefined; }
 
-  const key = line.slice(markerPrefix.length);
+  const key = line.slice(lootMarker.length);
 
   return /^[a-z0-9_.-]+:[a-z0-9_./-]+#[a-f0-9]{16}\/(?:roll|gate|item)\/\d+$/.test(key) ? key : undefined;
 }
@@ -108,10 +108,21 @@ const nativeConditions: Record<keyof typeof support.conditions | keyof typeof su
   match_tool: matchTool,
   is_baby: (): Condition => context => context.isBaby ?? invalid('is_baby requires the original mob'),
   killed_by_player: (): Condition => context => context.killer === 'minecraft:player',
+  killed_by_player_or_pets: (): Condition => context => context.killer === 'minecraft:player'
+    || (!!context.killer && context.killerComponents?.['minecraft:is_tamed'] === true),
   random_chance(node): Condition {
     const chance = probability(node.chance);
 
     return (_context, random = Math.random) => random() < chance;
+  },
+  random_chance_with_looting(node): Condition {
+    const chance = probability(node.chance);
+    const multiplier = node.looting_multiplier;
+    const level = toolLevel('minecraft:looting');
+
+    if (typeof multiplier !== 'number' || !Number.isFinite(multiplier)) { return invalid('looting_multiplier must be a finite number'); }
+
+    return (context, random = Math.random) => random() < chance + multiplier * level(context.tool);
   },
 };
 
@@ -562,17 +573,14 @@ export function compileLoot(data: readonly PublishedLoot[], extensions: LootExte
         const gear = source === 'entity_equipment';
 
         fields(data, gear ? ['id', 'target', 'priority', 'conditions', 'table'] : ['id', 'target', 'priority', 'conditions', 'pools', 'modify_drops']);
-        let field: 'block' | 'entity';
 
-        switch (source) {
-          case 'entity_death': case 'entity_drop': case 'entity_equipment': field = 'entity'; break;
-          case 'block_break':
-            if (data.modify_drops !== undefined) { invalid('block_break supports bonus pools only. Bedrock does not expose the dropped stacks'); }
+        if (!hasOwnKey(lootModifierTargets, source)) { invalid(`unsupported loot source '${source}'`); }
 
-            field = 'block';
-            break;
-          default: invalid(`unsupported loot source '${source}'`);
+        if (source === 'block_break' && data.modify_drops !== undefined) {
+          invalid('block_break supports bonus pools only. Bedrock does not expose the dropped stacks');
         }
+
+        const field = lootModifierTargets[source];
 
         fields(target, gear ? ['source', 'entity', 'slot', 'item'] : ['source', field]);
 
@@ -603,13 +611,15 @@ export function compileLoot(data: readonly PublishedLoot[], extensions: LootExte
         const equip = gear ? equipment(target, data.table) : undefined;
         const matches = conditions(data.conditions);
         const roll = pools(data.pools);
+        const canModify = (type: string): boolean => changes.some(change => change.item === type);
 
         compiled.push({ id, source, target: lootTarget(field, target[field]), priority: integer(data.priority ?? 0, -0x7fffffff, 0x7fffffff),
           equip: equip && ((entity): void => { guarded(() => equip(entity), undefined); }),
           matches: (context, random) => guarded(() => matches(context, random), false),
           roll: context => guarded(() => roll(context), []),
+          canModify,
           modify(stack, context) {
-            if (!changes.some(change => change.item === stack.item.typeId)) { return; }
+            if (!canModify(stack.item.typeId)) { return; }
 
             const draft = { ...stack, item: stack.item.clone() };
 

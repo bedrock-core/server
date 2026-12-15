@@ -112,6 +112,30 @@ describe('native reference adapters', () => {
     expect(nativeReferences.decode(wire, 'entity-component')).toBeUndefined();
   });
 
+  it('preserves the original receiver and scalar argument across repeated binds', () => {
+    const entity = new engine.Entity('original');
+    const other = new engine.Entity('other');
+    const component = new engine.EntityInventoryComponent(entity, 'minecraft:inventory');
+
+    entity.components.set(component.typeId, component);
+    const first = nativeAccess.bind(entity.getComponent, entity, [], 'Entity.getComponent');
+    const second = nativeAccess.bind(first, other, [component.typeId]);
+    const bound = nativeAccess.bind(second, other, []);
+
+    expect(nativeAccess.invoke(bound, other, [], '', 'native')).toBe(component);
+    expect(nativeAccess.encode(component)).toEqual({
+      version: 1, root: { kind: 'entity', id: entity.id },
+      path: [{ operation: 'Entity.getComponent', args: [component.typeId] }],
+    });
+
+    for (const prefix of [[{}], [component.typeId, 2]]) {
+      const invalid = nativeAccess.bind(() => ({}), entity, prefix, 'Entity.getComponent');
+      const result = nativeAccess.invoke(invalid, other, [], '', 'native');
+
+      expect(() => nativeAccess.encode(result)).toThrow('untracked parent');
+    }
+  });
+
   it('captures local slots, forwards decoded handles and shares the current native inventory', () => {
     const entity = new engine.Entity('inventory');
     const component = new engine.EntityInventoryComponent(entity, 'minecraft:inventory');
@@ -120,6 +144,10 @@ describe('native reference adapters', () => {
     engine.entities.set(entity.id, entity);
     expect(() => nativeReferences.encode(component.container.getSlot(2), 'container-slot')).toThrow('captured lookup');
     const original = nativeAccess.inventorySlot(entity, 2, 'Entity.getComponent', false);
+    const repeated = nativeAccess.inventorySlot(entity, () => 2, 'Entity.getComponent');
+
+    expect(nativeAccess.encode(repeated)).toEqual(nativeAccess.encode(original));
+    expect(nativeAccess.encode(repeated).path.at(-1)).toEqual({ operation: 'Container.getSlot', args: [2] });
     const wire: unknown = JSON.parse(JSON.stringify(nativeReferences.encode(original, 'container-slot')));
     const received = nativeReferences.decode(wire, 'container-slot', 'ContainerSlot');
 

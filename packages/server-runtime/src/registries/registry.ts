@@ -3,25 +3,16 @@ import type { AddonRegistry } from './addons';
 import { readRegistryDescriptor, type RegistryDescriptor } from './descriptor';
 import { RegistryStore, type RegistryDefinition, type RegistryPublication, type RegistryPublicationOptions } from './store';
 import { InstallationScope } from '../installation';
-import { startTranslationPublishing } from '../i18n/publish';
 
 /** @internal Owns local publications and compact discovery metadata. */
 export class Registries {
   private readonly _publications = new Map<string, RegistryPublication<unknown>>();
   private readonly _views = new Set<{ stop(): void }>();
-  private readonly _lifetime = new InstallationScope();
-  private _started = false;
   private _stopped = false;
   readonly replication: Replication;
-  constructor(private readonly _node: SyncNode, readonly directory: AddonRegistry, private readonly _changed: () => void) {
-    this.replication = _node.replication;
-  }
 
-  start(): void {
-    if (this._stopped || this._started) { return; }
-
-    this._started = true;
-    this._lifetime.defer(startTranslationPublishing(this, this._node.id));
+  constructor(node: SyncNode, readonly directory: AddonRegistry, private readonly _changed: () => void) {
+    this.replication = node.replication;
   }
 
   descriptors(): readonly RegistryDescriptor[] {
@@ -67,7 +58,7 @@ export class Registries {
     return publication;
   }
 
-  /** Local publications are owned by their installation or by the built-in publisher. */
+  /** Return this addon's live publication for a registry ID. */
   publication(id: string): RegistryPublication<unknown> | undefined {
     return this._publications.get(id);
   }
@@ -88,8 +79,6 @@ export class Registries {
 
     this._stopped = true;
     const failures: unknown[] = [];
-
-    try { this._lifetime.stop(); } catch (error) { failures.push(error); }
 
     for (const view of [...this._views]) {
       try { view.stop(); } catch (error) { failures.push(error); }

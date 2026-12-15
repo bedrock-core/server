@@ -183,6 +183,48 @@ describe('structured application data', () => {
     expect(freezeData(result)).toBe(result);
   });
 
+  it('preserves cycles and shared read-only views when freezing and encoding again', () => {
+    const map = new Map<object, unknown>();
+    const set = new Set<object>();
+    const input = { map, alias: map, set, bytes: new Uint8Array([7]) };
+
+    map.set(map, input);
+    map.set(set, set);
+    set.add(map);
+    set.add(set);
+    const snapshot = freezeData(input);
+
+    expect(snapshot.map).toBe(snapshot.alias);
+    expect(freezeData(map)).toBe(snapshot.map);
+    expect(freezeData(snapshot.bytes)).toBe(snapshot.bytes);
+    expect(freezeData(snapshot)).toBe(snapshot);
+    expect(() => snapshot.set.clear()).toThrow('read-only');
+
+    for (const graph of [snapshot, cloneData(snapshot)]) {
+      expect(graph.map.get(graph.map)).toBe(graph);
+      expect(graph.map.get(graph.set)).toBe(graph.set);
+      expect(graph.set.has(graph.map)).toBe(true);
+      expect(graph.set.has(graph.set)).toBe(true);
+      expect(graph.bytes[0]).toBe(7);
+    }
+  });
+
+  it('does not reuse traversal state from a failed freeze', () => {
+    const input = { nested: { value: 1 }, get end(): never { throw new Error('incomplete'); } };
+
+    expect(() => freezeData(input)).toThrow('incomplete');
+    expect(() => freezeData(input)).toThrow('incomplete');
+  });
+
+  it('keeps opaque handles mutable when an existing snapshot is reused', () => {
+    const handle = { amount: 1 };
+    const snapshot = freezeData({ handle }, new WeakSet([handle]));
+
+    expect(freezeData({ snapshot }).snapshot).toBe(snapshot);
+    handle.amount = 2;
+    expect(snapshot.handle.amount).toBe(2);
+  });
+
   it('rejects malformed structured payloads while retaining valid neighboring messages', () => {
     const good = encodeEnvelope(envelope('good'));
     const bad = JSON.stringify({ ...envelope(['ref', 9]), encoding: { v: 1, nodes: [] } });

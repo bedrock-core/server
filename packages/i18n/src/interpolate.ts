@@ -2,7 +2,7 @@
  * Runtime interpolation. Named `{{var}}` templates resolve server-side in
  * `t()`; the positional `%N$s` form appears in vanilla strings (interpolated
  * with an array) and in what {@link toPositional} produces when tables are
- * published for other addons to measure.
+ * prepared for UI text measurement.
  *
  * `toPositional` is the runtime half of a build-time contract: the i18n
  * Builder stage performs the identical conversion when writing `.lang`

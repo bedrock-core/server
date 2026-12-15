@@ -266,12 +266,12 @@ describe('prefixed hosts', () => {
     expect([...events.keys() ?? []].sort()).toEqual(['a', 'b']);
   });
 
-  it('a block entity collection prefix is just the collection, to spare the 950-byte budget', () => {
+  it('uses the namespace and collection on a block entity', () => {
     const { resolve } = resolver();
     const r = resolve.resolve(new BlockStub('papi:elevator', { x: 0, y: 0, z: 0 }, { id: 'd' }, new ComponentStub()));
 
     if (!r.ok) { throw new Error('expected the block to resolve'); }
 
-    expect(r.prefixFor('elevators')).toBe('elevators:');
+    expect(r.prefixFor('elevators')).toBe('ns:elevators:');
   });
 });

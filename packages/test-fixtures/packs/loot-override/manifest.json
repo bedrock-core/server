@@ -1,0 +1,13 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Cattle loot override",
+    "description": "Independent data pack for mob loot compatibility tests",
+    "uuid": "93afc581-4f17-4fdc-a801-3b394e788cc9",
+    "version": [1, 0, 0],
+    "min_engine_version": [1, 26, 50]
+  },
+  "modules": [
+    { "type": "data", "uuid": "dbf426dc-fc6d-4709-b586-375663472185", "version": [1, 0, 0] }
+  ]
+}

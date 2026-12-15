@@ -1,0 +1,18 @@
+{
+  "format_version": 3,
+  "metadata": { "authors": ["Lodge Team"] },
+  "header": {
+    "name": "pack.name",
+    "description": "pack.description",
+    "uuid": "8dfaf0aa-047e-4728-95c3-85fdf09e7a02",
+    "version": "1.0.0",
+    "min_engine_version": "1.26.50"
+  },
+  "modules": [
+    {
+      "type": "resources",
+      "uuid": "503278e2-aa03-4669-957f-cbb298e07f9e"
+    }
+  ],
+  "namespace": "ranger_lodge"
+}

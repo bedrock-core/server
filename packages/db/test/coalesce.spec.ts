@@ -1,7 +1,7 @@
 /**
  * Write-behind: many writes, one property write per flush; a flush that finds the entity away parks
  * the document and writes it on load; a leaving player is flushed at once; a block or slot is
- * refused; a db with no coalescing collection never touches the lifecycle.
+ * refused; a db with no coalescing collection never attaches entity hooks.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { createDb, schema } from '../src/index';
@@ -168,6 +168,25 @@ describe('coalesce', () => {
     expect(staying.getDynamicProperty('core-db:ns:entity::counters:doc')).toBe('{"v":1,"d":{"hits":2}}');
   });
 
+  it('keeps the scheduled flush after a failed write on removal', () => {
+    const { entities, db, tick, hooks, lifecycle } = harness();
+    const counters = db.collection('counters', { schema: schema<Counter>(), coalesce: true });
+    const mob = new EntityStub('m', 'ns:mob');
+    const other = new EntityStub('o', 'ns:mob');
+
+    entities.set('m', mob);
+    entities.set('o', other);
+    counters.for(mob).set({ hits: 1 });
+    counters.for(other).set({ hits: 2 });
+    vi.spyOn(mob, 'setDynamicProperty').mockImplementationOnce(() => { throw new Error('write failed'); });
+    expect(() => hooks()?.leaving(mob)).toThrow('write failed');
+    counters.for(other).set({ hits: 3 });
+    expect(lifecycle.schedule).toHaveBeenCalledTimes(2);
+    tick();
+    expect(mob.getDynamicProperty('core-db:ns:entity::counters:doc')).toContain('"hits":1');
+    expect(other.getDynamicProperty('core-db:ns:entity::counters:doc')).toContain('"hits":3');
+  });
+
   it('coalesces on the world, refuses a block entity and a slot', () => {
     const { world, db, tick } = harness();
     const counters = db.collection('counters', { schema: schema<Counter>(), coalesce: true });
@@ -213,7 +232,7 @@ describe('coalesce', () => {
     expect(handle.get()).toBeUndefined();
   });
 
-  it('never attaches to the lifecycle without a coalescing collection', () => {
+  it('never attaches entity hooks without a coalescing collection', () => {
     const { db, lifecycle, entities } = harness();
     const plain = db.collection('plain', { schema: schema<Counter>() });
     const mob = new EntityStub('m', 'ns:mob');

@@ -143,7 +143,6 @@ export class Runtime {
       attachRegistry(this, this._registries);
       node.start();
       registry.start();
-      this._registries.start();
       this._api.start(node, registry);
 
       for (const declaration of generatedInstallations(namespace)) { this.install(declaration); }

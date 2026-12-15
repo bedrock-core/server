@@ -36,9 +36,9 @@ vi.mock('@minecraft/server', () => {
   }
 
   return { ItemStack: Stack, ItemTypes: { get: (id: string): string => id }, TicksPerDay: 24000,
-    EntityComponentTypes: { Health: 'minecraft:health', IsBaby: 'minecraft:is_baby' },
+    EntityComponentTypes: { Health: 'minecraft:health', IsBaby: 'minecraft:is_baby', IsTamed: 'minecraft:is_tamed' },
     ItemComponentTypes: { Durability: 'minecraft:durability' }, BlockComponentTypes: { Inventory: 'minecraft:inventory' },
-    EnchantmentTypes: { get: (id: string): { id: string } | undefined => id === 'minecraft:fortune' ? { id } : undefined },
+    EnchantmentTypes: { get: (id: string): { id: string } | undefined => ['minecraft:fortune', 'minecraft:looting'].includes(id) ? { id } : undefined },
     world: { getDay: (): number => 3, getTimeOfDay: (): number => 13000 } };
 });
 
@@ -387,6 +387,54 @@ it('agrees on chance-gated entity modifiers in separate script realms', async ()
 
   expect(new Set(first).size).toBe(2);
   expect(await simulate()).toEqual(first);
+});
+
+it('keeps player-only credit separate from pet credit in shared predicates', () => {
+  const report = vi.fn();
+  const bundles = [{
+    predicates: [{ id: 'guild:credit', conditions: [{ condition: 'minecraft:killed_by_player_or_pets' }] }],
+    modifiers: [
+      { id: 'guild:hunt', target, conditions: [{ condition: 'core:ref', name: 'guild:credit' }] },
+      { id: 'guild:player', target, conditions: [{ condition: 'killed_by_player' }] },
+    ],
+  }];
+  const [hunt, player] = compileLoot(bundles).rules(report);
+  const reader = componentReader(bundles);
+  const wolf = (tamed: boolean): LootContext => ({
+    killer: 'minecraft:wolf', killerComponents: reader.read('attacker', { hasComponent: id => tamed && id === 'minecraft:is_tamed' }),
+  });
+
+  for (const context of [{}, { killer: 'minecraft:wolf' }, wolf(false)]) {
+    expect(hunt.matches(context)).toBe(false);
+    expect(player.matches(context)).toBe(false);
+  }
+
+  const pet = wolf(true);
+
+  expect(hunt.matches(pet)).toBe(true);
+  expect(player.matches(pet)).toBe(false);
+  expect(hunt.matches({ killer: 'minecraft:player' })).toBe(true);
+  expect(player.matches({ killer: 'minecraft:player' })).toBe(true);
+  expect(report).not.toHaveBeenCalled();
+});
+
+it('adds Looting chance per level using the event random source and isolates invalid rules', () => {
+  const tool = Object.assign(new ItemStack('minecraft:iron_sword'), {
+    getComponent: () => ({ getEnchantment: ({ id }: { id: string }): { level: number } | undefined => id === 'minecraft:looting' ? { level: 2 } : undefined }),
+  });
+  const condition = { condition: 'minecraft:random_chance_with_looting', chance: 0.125, looting_multiplier: 0.25 };
+  const report = vi.fn();
+  const [rule] = compileLoot([{ modifiers: [
+    { id: 'guild:bonus', target, conditions: [condition] },
+    { id: 'guild:bad', target, conditions: [{ ...condition, looting_multiplier: 'bad' }] },
+    { id: 'guild:invalid', target, conditions: [{ ...condition, chance: 2 }] },
+  ] }]).rules(report);
+
+  expect(rule.matches({}, () => 0.124)).toBe(true);
+  expect(rule.matches({}, () => 0.125)).toBe(false);
+  expect(rule.matches({ tool }, () => 0.624)).toBe(true);
+  expect(rule.matches({ tool }, () => 0.625)).toBe(false);
+  expect(report.mock.calls.map(call => call[0])).toEqual(['guild:bad', 'guild:invalid']);
 });
 
 it('uses the captured mob age for nested entity conditions and reports a missing subject', () => {

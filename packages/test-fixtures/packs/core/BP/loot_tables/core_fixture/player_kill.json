@@ -1,6 +1,9 @@
 {
   "pools": [
     { "rolls": 1, "entries": [{ "type": "item", "name": "minecraft:flint" }] },
+    { "rolls": 1, "conditions": [{ "condition": "killed_by_player_or_pets" }], "entries": [{ "type": "item", "name": "minecraft:gold_nugget" }] },
+    { "rolls": 1, "conditions": [{ "condition": "random_chance_with_looting", "chance": 0, "looting_multiplier": 0.5 }],
+      "entries": [{ "type": "item", "name": "minecraft:coal" }] },
     { "rolls": 1, "conditions": [{ "condition": "match_tool", "item": "minecraft:iron_sword", "durability": 238,
       "enchantments": [{ "enchantment": "looting", "levels": 2 }] }], "entries": [{ "type": "item", "name": "minecraft:emerald" }] },
     { "rolls": 1, "conditions": [{ "condition": "match_tool", "item": "minecraft:bow" }], "entries": [{ "type": "item", "name": "minecraft:lapis_lazuli" }] }

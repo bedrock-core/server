@@ -1,0 +1,25 @@
+{
+  "format_version": 3,
+  "namespace": "ranger",
+  "header": {
+    "name": "Ranger Loot",
+    "description": "Field supplies and rewards",
+    "uuid": "b1602455-01d5-4e51-8445-000000000011",
+    "version": "1.0.0",
+    "min_engine_version": "1.26.50"
+  },
+  "modules": [
+    {
+      "type": "script",
+      "language": "javascript",
+      "entry": "scripts/main.ts",
+      "uuid": "b1602455-01d5-4e51-8445-000000000012"
+    }
+  ],
+  "dependencies": [
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.11.0"
+    }
+  ]
+}

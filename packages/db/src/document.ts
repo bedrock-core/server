@@ -9,12 +9,11 @@
  *
  * A string past the host's per-value cap throws in the engine (measured: 32 767 characters on the
  * direct ABI), so a document that does not fit in one value is split into `key#0..n` with the
- * chunk count under `key`. That is a safety net on the direct and proxied hosts only: a block
- * entity's ~950 bytes are the whole budget, and a document that does not fit there is refused.
+ * chunk count under `key`. Only direct and proxied hosts use chunks. A block entity shares
+ * one storage limit across all of the pack's properties.
  *
- * A document that cannot be parsed or migrated is quarantined under `key#bad`, not deleted:
- * persistence that discards a player's data on a bad deploy is worse than an error, and the copy
- * is what makes a fix possible.
+ * A failed parse or migration returns undefined. The store removes the source only after
+ * reading back a matching copy under `key#bad`, including all chunks.
  */
 import { DbBudgetError } from './errors';
 import type { DpHost } from './host';
@@ -69,8 +68,8 @@ export interface DocumentStoreOptions<T extends object> extends Pick<DocumentSch
 /** Reads and writes documents of one collection on one resolved host. */
 export interface DocumentStore<T extends object> {
   /**
-   * The document as stored, migrated to the current version. `undefined` when there is none, or
-   * when it was unreadable and has been quarantined. Defaults are not applied here.
+   * The document as stored, migrated to the current version without applying defaults.
+   * Missing or unreadable documents return `undefined`. A failed quarantine leaves the source in place.
    */
   read(key: string): T | undefined;
   /** Throws `DbBudgetError` when the document does not fit; nothing is written then. */
@@ -170,7 +169,7 @@ class DocumentStoreImpl<T extends object> implements DocumentStore<T> {
   }
 
   remove(key: string): void {
-    const count = this._chunkCount(key);
+    const count = this._chunkCount(this._host.read(key));
 
     if (count === 0) {
       this._host.write(key, undefined);
@@ -199,10 +198,13 @@ class DocumentStoreImpl<T extends object> implements DocumentStore<T> {
     }
   }
 
-  private _chunkCount(key: string): number {
-    const head = this._host.read(key);
+  private _chunkCount(head: unknown): number {
+    if (!this._chunked || typeof head !== 'string' || !head.startsWith(CHUNKS)) { return 0; }
 
-    return typeof head === 'string' && head.startsWith(CHUNKS) ? Number(head.slice(CHUNKS.length)) : 0;
+    const count = Number(head.slice(CHUNKS.length));
+
+    // Malformed headers are raw data that quarantine must preserve verbatim.
+    return Number.isSafeInteger(count) && count > 0 && head === `${CHUNKS}${count}` ? count : 0;
   }
 
   private _readRaw(key: string): string | undefined {
@@ -212,11 +214,10 @@ class DocumentStoreImpl<T extends object> implements DocumentStore<T> {
       return undefined;
     }
 
-    if (!head.startsWith(CHUNKS)) {
-      return head;
-    }
+    const count = this._chunkCount(head);
 
-    const count = Number(head.slice(CHUNKS.length));
+    if (count === 0) { return head; }
+
     let joined = '';
 
     for (let i = 0; i < count; i++) {
@@ -236,7 +237,7 @@ class DocumentStoreImpl<T extends object> implements DocumentStore<T> {
     const budget = this._host.caps.budget;
 
     if (!this._chunked) {
-      // The component budget counts key and value together, per block per pack.
+      // Check the local key and serialized value. Bedrock also enforces the block's shared byte limit.
       if (key.length + raw.length > budget) {
         throw new DbBudgetError(this._options.collection, key, key.length + raw.length, budget);
       }
@@ -246,7 +247,7 @@ class DocumentStoreImpl<T extends object> implements DocumentStore<T> {
       return;
     }
 
-    const previous = this._chunkCount(key);
+    const previous = this._chunkCount(this._host.read(key));
 
     if (raw.length <= budget && previous === 0) {
       this._host.write(key, raw);
@@ -276,15 +277,28 @@ class DocumentStoreImpl<T extends object> implements DocumentStore<T> {
   }
 
   private _quarantine(key: string, raw: string, why: string): undefined {
-    this._log(`[db] ${this._options.collection}: document '${key}' quarantined under '${key}${BAD}' — ${why}`);
+    const backup = key + BAD;
+    const message = `[db] ${this._options.collection}: document '${key}' — ${why}`;
 
     try {
-      this._writeRaw(`${key}${BAD}`, raw);
+      this._writeRaw(backup, raw);
+
+      if (this._readRaw(backup) !== raw) { throw new Error('quarantine copy does not match the source'); }
     } catch (error) {
-      this._log(`[db] ${this._options.collection}: could not keep the quarantined copy of '${key}': ${String(error)}`);
+      this._log(`${message}. Quarantine failed for '${backup}'. Kept the original. ${String(error)}`);
+
+      return undefined;
     }
 
-    this.remove(key);
+    try {
+      this.remove(key);
+    } catch (error) {
+      this._log(`${message}. Copy verified at '${backup}'. Could not remove the original. ${String(error)}`);
+
+      return undefined;
+    }
+
+    this._log(`${message}. Quarantined under '${backup}'.`);
 
     return undefined;
   }

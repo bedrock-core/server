@@ -1,0 +1,39 @@
+{
+  "name": "@bedrock-core/api-provider",
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": {
+    "@bedrock-core/server-runtime": "^0.4.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./types/entries/index.d.ts",
+      "bedrock-core-build": "./entries/index.build.js",
+      "import": "./entries/index.js"
+    },
+    "./math": {
+      "types": "./types/entries/math.d.ts",
+      "bedrock-core-build": "./entries/math.build.js",
+      "import": "./entries/math.js"
+    },
+    "./values": {
+      "types": "./types/entries/values.d.ts",
+      "import": "./entries/values.js"
+    },
+    "./manifest.json": {
+      "types": "./types/entries/manifest.json.d.ts",
+      "import": "./entries/manifest.json.js"
+    }
+  },
+  "bedrockCore": {
+    "api": {
+      "formatVersion": "1.0.0",
+      "manifests": {
+        ".": "./identity/core_peer_api_provider.json",
+        "./math": "./identity/core_peer_api_provider.json",
+        "./values": "./identity/core_peer_api_provider.json",
+        "./manifest.json": "./identity/core_peer_api_provider.json"
+      }
+    }
+  }
+}

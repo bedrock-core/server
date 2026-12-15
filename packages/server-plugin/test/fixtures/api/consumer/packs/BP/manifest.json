@@ -1,0 +1,18 @@
+{
+  "format_version": 3,
+  "namespace": "fixture_trading_client",
+  "header": {
+    "name": "Trading Client",
+    "description": "Consumes the trading pack's public client",
+    "uuid": "df418aec-7700-4696-8656-02a6769bc9c8",
+    "version": "1.0.0",
+    "min_engine_version": "1.26.50"
+  },
+  "modules": [
+    { "type": "script", "uuid": "fdd64847-e046-4873-8484-c6b386356343", "version": "1.0.0", "entry": "scripts/main.ts", "language": "javascript" }
+  ],
+  "dependencies": [
+    { "module_name": "@minecraft/server", "version": "2.10.0" },
+    { "module_name": "@fixture/trading" }
+  ]
+}

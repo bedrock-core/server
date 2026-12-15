@@ -34,7 +34,5 @@ export type { AddonManifest } from './manifest';
 
 export { isUsable, type EngineHandle } from './handle';
 
-export type { I18nBundle, TranslationResolver } from '@bedrock-core/i18n';
-
 export { authorize, denyReason, isOperator } from './authorization';
 export type { AccessTarget, Operation } from './authorization';

@@ -166,6 +166,18 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@bedrock-core/builder@link:../../../builder::locator=%40bedrock-core%2Fi18n%40workspace%3Apackages%2Fi18n":
+  version: 0.0.0-use.local
+  resolution: "@bedrock-core/builder@link:../../../builder::locator=%40bedrock-core%2Fi18n%40workspace%3Apackages%2Fi18n"
+  languageName: node
+  linkType: soft
+
+"@bedrock-core/builder@link:../../../builder::locator=%40bedrock-core%2Fserver-plugin%40workspace%3Apackages%2Fserver-plugin":
+  version: 0.0.0-use.local
+  resolution: "@bedrock-core/builder@link:../../../builder::locator=%40bedrock-core%2Fserver-plugin%40workspace%3Apackages%2Fserver-plugin"
+  languageName: node
+  linkType: soft
+
 "@bedrock-core/builder@npm:0.3.0":
   version: 0.3.0
   resolution: "@bedrock-core/builder@npm:0.3.0"
@@ -206,20 +218,27 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@bedrock-core/i18n@workspace:^, @bedrock-core/i18n@workspace:packages/i18n":
+"@bedrock-core/i18n@workspace:packages/i18n":
   version: 0.0.0-use.local
   resolution: "@bedrock-core/i18n@workspace:packages/i18n"
   dependencies:
+    "@bedrock-core/builder": "link:../../../builder"
+    "@minecraft/common": "npm:1.2.0"
     "@minecraft/server": "npm:*"
     "@minecraft/vanilla-data": "npm:*"
     "@stylistic/eslint-plugin": "npm:*"
+    "@types/node": "npm:^26.0.1"
     eslint: "npm:*"
     typescript: "npm:*"
     typescript-eslint: "npm:*"
     vitest: "npm:*"
   peerDependencies:
+    "@bedrock-core/builder": "*"
     "@minecraft/server": ">=2.9.0 || >=2.10.0-0"
     "@minecraft/vanilla-data": 1.26.50 || 1.26.60 || 1.26.70-preview.26
+  peerDependenciesMeta:
+    "@bedrock-core/builder":
+      optional: true
   languageName: unknown
   linkType: soft
 
@@ -249,12 +268,31 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@bedrock-core/server-plugin@workspace:^, @bedrock-core/server-plugin@workspace:packages/server-plugin":
+  version: 0.0.0-use.local
+  resolution: "@bedrock-core/server-plugin@workspace:packages/server-plugin"
+  dependencies:
+    "@bedrock-core/bedrock-types": "npm:~26.50.5"
+    "@bedrock-core/builder": "link:../../../builder"
+    "@bedrock-core/server-runtime": "workspace:^"
+    "@types/node": "npm:25.9.9"
+    eslint: "npm:*"
+    typescript: "npm:*"
+    typescript-native: "npm:typescript@7.1.0-beta"
+  peerDependencies:
+    "@bedrock-core/builder": "*"
+    "@bedrock-core/server-runtime": ^0.4.0
+  peerDependenciesMeta:
+    "@bedrock-core/server-runtime":
+      optional: true
+  languageName: unknown
+  linkType: soft
+
 "@bedrock-core/server-runtime@workspace:*, @bedrock-core/server-runtime@workspace:^, @bedrock-core/server-runtime@workspace:packages/server-runtime":
   version: 0.0.0-use.local
   resolution: "@bedrock-core/server-runtime@workspace:packages/server-runtime"
   dependencies:
     "@bedrock-core/bedrock-types": "npm:~26.50.5"
-    "@bedrock-core/i18n": "workspace:^"
     "@bedrock-core/observable": "workspace:^"
     "@bedrock-core/sync": "workspace:^"
     "@minecraft/server": "npm:*"
@@ -273,9 +311,10 @@ __metadata:
   resolution: "@bedrock-core/server-test-fixtures@workspace:packages/test-fixtures"
   dependencies:
     "@bedrock-core/builder": "npm:0.3.0"
+    "@bedrock-core/builder-generator": "npm:0.3.0"
     "@bedrock-core/db": "workspace:^"
-    "@bedrock-core/i18n": "workspace:^"
     "@bedrock-core/observable": "workspace:^"
+    "@bedrock-core/server-plugin": "workspace:^"
     "@bedrock-core/server-runtime": "workspace:^"
     "@bedrock-core/sync": "workspace:^"
     "@eslint/js": "npm:*"
@@ -950,6 +989,13 @@ __metadata:
     tinyglobby: "npm:^0.2.13"
     yaml: "npm:^2.9.0"
   checksum: 10c0/05c8ece3b3b3ff170765ecf230f0a5408543f1ad43f8b5dc97651adff0ffed3d860dabdd1e2d1068aa247832d473c4de583791675b8f3d07568da4cab2a0ebc3
+  languageName: node
+  linkType: hard
+
+"@minecraft/common@npm:1.2.0":
+  version: 1.2.0
+  resolution: "@minecraft/common@npm:1.2.0"
+  checksum: 10c0/597c3ff8ab275ba5d5fb3037e68970e59ac96e8793b7738178c95b17d22a8f48a4412425314ed494f664466dd9a342e2a9eff52af544e57689f103c2ae965e10
   languageName: node
   linkType: hard
 

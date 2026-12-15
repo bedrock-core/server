@@ -26,6 +26,49 @@ function fixture(): { world: WorldStub; db: Db; tasks: Set<() => void>; releases
 }
 
 describe('database lifetime', () => {
+  it('reserves each collection once per world and namespace until the owner stops', () => {
+    const world = new WorldStub();
+    const open = (): Db => createDb({ world, namespace: 'one' });
+    const owner = open(), sibling = open();
+    const other = createDb({ world, namespace: 'two' });
+    const separate = createDb({ world: new WorldStub(), namespace: 'one' });
+    const options = { schema: schema<{ value: number }>() };
+    const first = owner.collection('values', options);
+    const independent = sibling.collection('settings', options);
+
+    expect(() => owner.collection('values', options)).toThrow(/one.*values/);
+    expect(() => sibling.collection('values', options)).toThrow(/one.*values/);
+    expect(owner.find('values')).toBe(first);
+    expect(sibling.find('values')).toBeUndefined();
+    expect(other.collection('values', options)).toBeDefined();
+    expect(separate.collection('values', options)).toBeDefined();
+    owner.stop();
+    const replacement = sibling.collection('values', options);
+
+    owner.stop();
+    expect(sibling.find('values')).toBe(replacement);
+    expect(sibling.find('settings')).toBe(independent);
+    expect(() => open().collection('values', options)).toThrow(/one.*values/);
+    sibling.stop();
+    other.stop();
+    separate.stop();
+  });
+
+  it('rolls back a failed declaration and releases ownership despite failed cleanup', () => {
+    const { world, db, detach } = fixture();
+    const next = createDb({ world, namespace: 'lifecycle' });
+    const options = { schema: schema<{ value: number }>(), coalesce: true };
+
+    expect(() => db.collection('values', {
+      ...options, get coalesce(): boolean { throw new Error('invalid settings'); },
+    })).toThrow('invalid settings');
+    db.collection('values', options);
+    detach.mockImplementation(() => { throw new Error('detach failed'); });
+    expect(() => db.stop()).toThrow(AggregateError);
+    expect(next.collection('values', options)).toBeDefined();
+    next.stop();
+  });
+
   it('flushes pending documents, detaches hooks and cancels index and document tasks', () => {
     const { db, tasks, releases, detach } = fixture();
     const values = db.collection<{ value: number }, EntityStub>('values', { schema: schema<{ value: number }>(), coalesce: true });

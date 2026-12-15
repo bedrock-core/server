@@ -1,0 +1,48 @@
+{
+	"name": "@bedrock-core/server-plugin",
+	"version": "0.1.0",
+	"description": "Build-time integration for @bedrock-core server features",
+	"type": "module",
+	"exports": {
+		".": "./src/plugin.ts",
+		"./loot": {
+			"types": "./src/loot-types.ts"
+		}
+	},
+	"files": [
+		"src"
+	],
+	"engines": {
+		"node": ">=26.13.0"
+	},
+	"scripts": {
+		"build": "tsc -p tsconfig.json",
+		"test": "node --test test/*.test.ts",
+		"lint": "eslint src"
+	},
+	"dependencies": {
+		"@bedrock-core/bedrock-types": "~26.50.5",
+		"typescript-native": "npm:typescript@7.1.0-beta"
+	},
+	"devDependencies": {
+		"@bedrock-core/builder": "link:../../../builder",
+		"@bedrock-core/server-runtime": "workspace:^",
+		"@types/node": "25.9.9",
+		"eslint": "*",
+		"typescript": "*"
+	},
+	"peerDependencies": {
+		"@bedrock-core/builder": "*",
+		"@bedrock-core/server-runtime": "^0.4.0"
+	},
+	"peerDependenciesMeta": {
+		"@bedrock-core/server-runtime": {
+			"optional": true
+		}
+	},
+	"license": "MIT",
+	"repository": "github:bedrock-core/server",
+	"publishConfig": {
+		"access": "public"
+	}
+}

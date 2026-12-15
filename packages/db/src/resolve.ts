@@ -43,11 +43,9 @@ export interface Accepted {
   readonly identity: string;
   readonly host: DpHost;
   /**
-   * The prefix a collection applies on top of `host` so its keys never meet another
-   * collection's, config's, or a proxied document's — the key scheme in one place:
-   * `core-db:<ns>:<kind>:<identity>:<collection>:<key>`, the identity empty on an own host
-   * because the target *is* the identity, and only `<collection>:` on a block entity, whose
-   * ~950 bytes are per pack per block already.
+   * The prefix for one collection on this host. Direct and proxied keys use
+   * `core-db:<ns>:<kind>:<identity>:<collection>:<key>`. A direct target has an empty
+   * identity segment. A block entity holds `<ns>:<collection>:<key>` on the block itself.
    */
   prefixFor(collection: string): string;
 }
@@ -66,7 +64,7 @@ export type Resolution = Accepted | Refused;
 export interface ResolverOptions {
   /** The world, for proxied hosts. Anything with the six-method ABI. */
   world: DirectDp;
-  /** The addon's namespace — the first segment of every proxied key. */
+  /** The database namespace, shared by its documents and indexes. */
   namespace: string;
   classify?: Classifier;
 }
@@ -251,16 +249,24 @@ class AcceptedResolution implements Accepted {
   }
 
   prefixFor(collection: string): string {
-    return this.host.abi === 'direct'
-      ? `core-db:${this._namespace}:${this.kind}::${collection}:`
-      : `${collection}:`;
+    switch (this.host.abi) {
+      case 'direct': return `core-db:${this._namespace}:${this.kind}::${collection}:`;
+      case 'component': return `${this._namespace}:${collection}:`;
+      case 'proxied': return `${collection}:`; // The world host already includes the namespace and target identity.
+    }
   }
+}
+
+/** Keep a namespace in one key segment even when it contains a separator or a literal escape. */
+export function storageNamespace(namespace: string): string {
+  return namespace.replaceAll('%', '%25').replaceAll(':', '%3A');
 }
 
 /** A resolver over any world with the six-method ABI and any classifier. */
 export function createResolver(options: ResolverOptions): Resolver {
   const classify = options.classify ?? structuralClassifier;
-  const { namespace, world } = options;
+  const { world } = options;
+  const namespace = storageNamespace(options.namespace);
   const decisions = new Map<string, Decision>();
 
   const proxied = (kind: TargetKind, typeId: string, identity: string): Accepted =>

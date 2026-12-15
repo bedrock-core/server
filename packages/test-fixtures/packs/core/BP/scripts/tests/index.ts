@@ -1,5 +1,3 @@
-import { translations, registerTranslations, publishTranslations } from '@bedrock-core/server-runtime/i18n';
-import { createResourceBundle } from '@bedrock-core/i18n';
 /**
  * GameTests for the bedrock-core stack. Most run several runtimes inside this one script
  * realm (they talk over the real `system` bus); the last asserts the separate peer pack
@@ -13,7 +11,7 @@ import { createResourceBundle } from '@bedrock-core/i18n';
 import { testManifest } from './manifest';
 import { computed, effect, observable, signal, type ReadonlyObservable } from '@bedrock-core/observable';
 import { Runtime, authorize, core, registerModule } from '@bedrock-core/server-runtime';
-import { defineApiModule } from '@bedrock-core/server-runtime/api';
+import { defineApiDeclaration, defineApiModule } from '@bedrock-core/server-runtime/api';
 import { schema, worldTarget } from '@bedrock-core/db';
 import { createEngineDb } from '@bedrock-core/db/minecraft';
 import { defineRegistry, registryReference, isRegistryReference, type Declaration, type Installation, type RegistryDefinition, type RegistryReference } from '@bedrock-core/server-runtime/library';
@@ -24,28 +22,13 @@ import './bench';
 import './bench-shared';
 import './db';
 import './loot';
+import './loot-alternatives';
 import './loot-components';
+import './loot-mob';
 import './loot-replacement';
 import './sync';
 
 const STRUCTURE = 'core:empty';
-
-gametest('builtin_publishing_without_reader', (test) => {
-  const reader = new Runtime();
-
-  test.assert(core.service('core:translations') === undefined, 'Core does not install the optional translation reader');
-  const installed = reader.register({ manifest: testManifest('test_builtin_reader', 'Built-in reader'), translations: registerTranslations() });
-  const resolve = installed.translations.forLocale('en_US');
-
-  test.startSequence().thenIdle(35).thenExecute(() => {
-    try {
-      test.assert(resolve('core_fixture_peer.builtin') === 'published without a translation reader', 'late reader registration acquires the peer built-in publication');
-      const peer = reader.registry.get('core_fixture_peer');
-
-      test.assert(peer?.registries.some(value => value.id === 'core:translations') === true, 'the publisher advertises its built-in data independently of readers');
-    } finally { reader.stop(); }
-  }).thenSucceed();
-});
 
 gametest('api_structured_snapshots', (test) => {
   const owner = new Runtime();
@@ -104,9 +87,17 @@ gametest('library_installation_lifetime', (test) => {
   const API = { echo: async (value: number): Promise<number> => value + 1 };
   const shape = { kind: 'object', members: { echo: { kind: 'function' } } } as const;
   const module = registerModule(API);
+  const discarded: WeakRef<object>[] = [];
+  const first = { echo: API.echo };
+  const second = { echo: API.echo };
+
+  defineApiModule('@core_fixture/pair', { kind: 'object', members: { first: shape, second: shape } }, { first, second });
+  const pair = registerModule(first);
+
   let created = 0;
   const stopped: number[] = [];
   let result: number | undefined;
+  let sibling: number | undefined;
   let failure: unknown;
   const service: Declaration<{ count: number }> = { install(runtime): Installation<{ count: number }> {
     const value = { count: ++created };
@@ -119,7 +110,15 @@ gametest('library_installation_lifetime', (test) => {
   defineApiModule('@core_fixture/installation', shape, API);
   test.startSequence()
     .thenExecute(() => {
-      const registered = owner.register({ manifest: testManifest('test_installation_owner', 'Owner'), module, counter: service });
+      const transient = { echo: API.echo };
+      const library = { echo: API.echo };
+      const namespace = { transient };
+
+      defineApiDeclaration('@core_fixture/library', shape, registerModule(library));
+      defineApiModule('@core_fixture/transient', { kind: 'object', members: { transient: shape } }, namespace);
+      discarded.push(new WeakRef(library), new WeakRef(namespace), new WeakRef(transient));
+
+      const registered = owner.register({ manifest: testManifest('test_installation_owner', 'Owner'), module, pair, counter: service });
 
       reader.register({ manifest: testManifest('test_installation_reader', 'Reader'), counter: service });
 
@@ -128,10 +127,13 @@ gametest('library_installation_lifetime', (test) => {
       }
 
       void reader.api.createModule(owner.id, API).echo(4).then((value) => { result = value; }, (error) => { failure = error; });
+      void reader.api.createModule(owner.id, second).echo(6).then((value) => { sibling = value; }, (error) => { failure = error; });
     })
     .thenIdle(30)
     .thenExecute(() => {
-      if (failure !== undefined || result !== 5) { test.fail('registered module call failed: ' + String(failure)); }
+      if (failure !== undefined || result !== 5 || sibling !== 7) { test.fail('registered module call failed: ' + String(failure)); }
+
+      if (discarded.some(ref => ref.deref() !== undefined)) { test.fail('API metadata retained a discarded implementation'); }
 
       owner.uninstall(service);
       owner.uninstall(module);
@@ -656,45 +658,6 @@ gametest('registry_publication_lifetime', (test) => {
 
     test.assert(provider !== undefined && provider.registries.length === 0 && provider.apis.length === 0, 'withdrawal keeps the addon registered and clears its advertisements');
   }).thenSucceed();
-});
-
-gametest('translations_live_updates', (test) => {
-  const owner = new Runtime();
-  const reader = new Runtime();
-  const ownerReader = registerTranslations();
-
-  owner.register({ manifest: testManifest('test_translation_owner', 'Translation owner'), translations: ownerReader });
-  reader.register({ manifest: testManifest('test_translation_reader', 'Translation reader'), translations: registerTranslations() });
-  const resolve = translations(reader).forLocale('en_US');
-
-  test.startSequence()
-    .thenIdle(10)
-    .thenExecute(() => {
-      translations(owner).provide(createResourceBundle('test_translation_owner', { en_US: { text: 'first' } }));
-    })
-    .thenIdle(20)
-    .thenExecute(() => {
-      if (resolve('test_translation_owner.text') !== 'first') { test.fail('the retained resolver did not receive the first peer bundle'); }
-
-      translations(owner).provide(createResourceBundle('test_translation_owner', { en_US: { text: 'second' } }));
-    })
-    .thenIdle(20)
-    .thenExecute(() => {
-      if (resolve('test_translation_owner.text') !== 'second') { test.fail('the retained resolver kept the replaced peer bundle'); }
-
-      if (translations(reader).bundles.get()['test_translation_owner'] === undefined) { test.fail('the observable bundle state is missing the peer'); }
-
-      owner.uninstall(ownerReader);
-      publishTranslations(owner, createResourceBundle('test_translation_owner', { en_US: { text: 'publisher-only' } }));
-    })
-    .thenIdle(20)
-    .thenExecute(() => {
-      test.assert(owner.service('core:translations') === undefined, 'the publisher no longer has a translation reader');
-      test.assert(resolve('test_translation_owner.text') === 'publisher-only', 'the built-in publisher survives reader removal');
-      owner.stop();
-      reader.stop();
-    })
-    .thenSucceed();
 });
 
 gametest('registry_selective_links', (test) => {

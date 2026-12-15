@@ -1,0 +1,9 @@
+{
+  "id": "core_fixture_peer:cattle",
+  "target": { "source": "entity_death", "entity": "minecraft:cow" },
+  "conditions": [
+    { "condition": "core:entity_has_tag", "tag": "core_fixture:herd" },
+    { "condition": "core_fixture_peer:allowed", "enabled": true }
+  ],
+  "pools": [{ "entries": [{ "type": "item", "name": "minecraft:emerald" }] }]
+}

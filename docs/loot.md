@@ -11,3 +11,11 @@ A modifier selects an exact entity or block type or any type with the specified 
 A spawn equipment modifier identifies a mob target, equipment slot and published native gear table. The elected worker leaves occupied slots alone unless the modifier names the existing item to replace. Bedrock rolls directly into the slot, preserving the native stack’s metadata. During initial pack discovery, buffered spawns retain their active component IDs so a rule published by another pack can use the original state. After discovery, events query only the requested components. Loading an existing mob preserves its equipment.
 
 The public API and paired authoring examples are in the [loot guide](https://bedrock-core.drav.dev/docs/server/loot).
+
+## Testing alternatives
+
+Run `yarn test:mc:loot:alternatives` for the two focused GameTests. They also run under `yarn test:mc:loot`. The focused command accepts `--bds-version` or `BC_BDS_VERSION` to select another server build.
+
+The [fixture generator](../packages/test-fixtures/src/loot-alternatives.ts) pairs scripted choices with ordinary Bedrock tables that list the expected winners directly. The tests compare stack contents and sample 10,000 rolls per evaluator for a 3:1 pool. These controls work on releases without native `alternatives`.
+
+For a server that supports native `alternatives`, set `comparisonTarget.nativeFormat` to the supported table format and enable any required experiments in the BDS test world. This adds a third evaluator that rolls the same branches directly in Bedrock. The Builder tests check which pools remain native independently of the server version.

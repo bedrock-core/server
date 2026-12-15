@@ -1,4 +1,4 @@
-import { Direction, EnchantmentType, GameMode, ItemStack, system, world, type Block, type BlockPermutation, type Entity, type Vector3 } from '@minecraft/server';
+import { Direction, EnchantmentType, EntityDamageCause, GameMode, ItemStack, system, world, type Block, type BlockPermutation, type Entity, type Vector3 } from '@minecraft/server';
 import { register, spawnSimulatedPlayer, type Test } from '@minecraft/server-gametest';
 import { getLoot } from '@bedrock-core/server-runtime/loot';
 
@@ -237,6 +237,8 @@ async function playerKillTool(test: Test): Promise<void> {
   const drops = (): Entity[] => dimension.getEntities(area).filter(entity => !existing.has(entity.id));
   const player = spawnSimulatedPlayer({ ...position(0), dimension }, 'LootHunter', GameMode.Survival);
   let target: Entity | undefined;
+  let wolf: Entity | undefined;
+  const mobLoot = world.gameRules.doMobLoot;
   let swapOnDrop = false;
   const listener = world.afterEvents.entityItemDrop.subscribe(({ entity }) => {
     if (swapOnDrop && entity.id === target?.id) {
@@ -251,7 +253,9 @@ async function playerKillTool(test: Test): Promise<void> {
     for (const [mode, flintName] of [
       ['melee', 'Trophy blade'], ['bare', 'Player kill'], ['broken', 'Player kill'],
       ['bow', 'Held item'], ['bow_swap', 'Trophy blade'], ['environment', undefined],
+      ['wild', undefined], ['pet', undefined], ['disabled', undefined],
     ] as const) {
+      world.gameRules.doMobLoot = mode !== 'disabled';
       const ranged = mode === 'bow' || mode === 'bow_swap';
       const spot = position(ranged ? 7 : 2);
       const sword = new ItemStack('minecraft:iron_sword');
@@ -276,6 +280,15 @@ async function playerKillTool(test: Test): Promise<void> {
         player.stopUsingItem();
 
         if (mode === 'bow_swap') { player.setItem(sword, 2, true); }
+      } else if (mode === 'pet' || mode === 'wild') {
+        wolf = dimension.spawnEntity('minecraft:wolf', position(5));
+
+        if (mode === 'pet') {
+          test.assert(wolf.getComponent('tameable')!.tame(player), 'Tamed the attacking wolf');
+          await system.waitTicks(2);
+        }
+
+        test.assert(target.applyDamage(5, { cause: EntityDamageCause.entityAttack, damagingEntity: wolf }), 'Applied wolf damage');
       } else if (mode === 'environment') {
         test.assert(target.kill(), 'Killed the target without crediting the armed player');
       } else {
@@ -290,30 +303,43 @@ async function playerKillTool(test: Test): Promise<void> {
       player.teleport(position(-1));
       let items: ItemStack[] = [];
 
-      for (let tick = 0; tick < 100; tick++) {
+      for (let tick = 0; tick < (mode === 'disabled' ? 30 : 100); tick++) {
         await system.waitTicks(1);
         items = drops().map(entity => entity.getComponent('item')!.itemStack);
 
         if (items.some(item => item.typeId === 'minecraft:flint' && item.nameTag === flintName)) { break; }
       }
 
-      const has = (id: string): boolean => items.some(item => item.typeId === 'minecraft:' + id);
+      await system.waitTicks(10);
+      items = drops().map(entity => entity.getComponent('item')!.itemStack);
+      const count = (id: string): number => items.reduce((total, item) => total + (item.typeId === 'minecraft:' + id ? item.amount : 0), 0);
+      const credited = flintName !== undefined || mode === 'pet';
       const blade = flintName === 'Trophy blade';
       const details = mode + ' dropped ' + items.map(item => item.typeId + '/' + (item.nameTag ?? '')).join(', ');
 
       test.assert(!swapOnDrop, 'Switched items on native delivery while the death modifier still used the captured blade');
-      test.assert(items.some(item => item.typeId === 'minecraft:flint' && item.nameTag === flintName), details);
-      test.assert(has('emerald') === blade && has('diamond') === blade, 'Native and Core sword checks: ' + details);
-      test.assert(has('lapis_lazuli') === (mode === 'bow') && has('copper_ingot') === (mode === 'bow'), 'Native and Core bow checks: ' + details);
+      const flint = items.find(item => item.typeId === 'minecraft:flint');
+
+      test.assert(mode === 'disabled' ? items.length === 0 : count('flint') === 1 && flint?.nameTag === flintName, details);
+      test.assert((flint?.getLore()[0] === 'Peer hunt') === (flintName !== undefined), 'Peer ran before the player modifier: ' + details);
+      test.assert(count('emerald') === Number(blade) && count('diamond') === Number(blade), 'Native and Core sword checks: ' + details);
+      test.assert(count('lapis_lazuli') === Number(mode === 'bow') && count('copper_ingot') === Number(mode === 'bow'), 'Native and Core bow checks: ' + details);
+      test.assert(count('gold_nugget') === Number(credited) && count('iron_nugget') === Number(credited), 'Native and peer pet credit: ' + details);
+      test.assert(count('coal') === Number(blade) && count('charcoal') === Number(blade), 'Native and peer Looting II: ' + details);
 
       for (const entity of drops()) { entity.remove(); }
 
       if (target.isValid) { target.remove(); }
 
+      if (wolf?.isValid) { wolf.remove(); }
+
       await system.waitTicks(15);
     }
   } finally {
     world.afterEvents.entityItemDrop.unsubscribe(listener);
+    world.gameRules.doMobLoot = mobLoot;
+
+    if (wolf?.isValid) { wolf.remove(); }
 
     if (target?.isValid) { target.remove(); }
 

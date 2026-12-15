@@ -33,8 +33,9 @@ interface InventoryOrigin {
 type NativeFunction = (...args: never[]) => unknown;
 type NativeConstructor = new (...args: never[]) => object;
 interface Bound {
-  receiver: unknown;
-  prefix: unknown[];
+  receiver?: WeakRef<object>;
+  argument: string | number | undefined | null;
+  count: number;
   operation?: string;
 }
 
@@ -239,12 +240,13 @@ export function createNativeAccess(): NativeAccess {
       const type = parent && 'root' in parent ? parent.root.kind : undefined;
       const selected = type === 'entity' ? 'Entity.getComponent' : type === 'block' ? 'Block.getComponent' : undefined;
 
-      if (!parent || !selected || (operation && operation !== selected)) {
+      if (!parent || !('root' in parent) || !selected || (operation && operation !== selected)) {
         return foreignInventorySlot(receiver, component, argument, operation, deferred);
       }
 
       inventory = { operation: selected, slots: [], origin: {
-        parent: { parent, operation: selected, argument: 'minecraft:inventory' },
+        // Share the recipe data without retaining the origin used as the cache key.
+        parent: { parent: { root: parent.root }, operation: selected, argument: 'minecraft:inventory' },
         operation: type === 'entity' ? 'EntityInventoryComponent.container' : 'BlockInventoryComponent.container',
       } };
       inventoryOrigins.set(parent, inventory);
@@ -368,21 +370,26 @@ export function createNativeAccess(): NativeAccess {
       if (!callable(result)) { throw new TypeError('native method binding did not return a function'); }
 
       const saved = bound.get(fn);
-      const owner = saved ? saved.receiver : receiver;
+      const owner = saved ? saved.receiver?.deref() : receiver;
+      const argument: unknown = saved?.count ? saved.argument : prefix[0];
 
-      bound.set(result, { receiver: owner, prefix: saved ? [...saved.prefix, ...prefix] : prefix, operation: saved?.operation || operation || inferred(owner, key) });
+      // The bound function owns its receiver and arguments. Only scalar lookups are replayable.
+      bound.set(result, {
+        receiver: record(owner) ? new WeakRef(owner) : undefined,
+        argument: argument === undefined || typeof argument === 'string' || typeof argument === 'number' ? argument : null,
+        count: (saved?.count ?? 0) + prefix.length,
+        operation: saved?.operation || operation || inferred(owner, key),
+      });
 
       return result;
     },
     invoke(fn: NativeFunction, receiver: unknown, args: unknown[], operation: string, kind: ResultKind, key = ''): unknown {
       const saved = bound.get(fn);
-      const owner = saved?.receiver ?? receiver;
+      const owner = saved ? saved.receiver?.deref() : receiver;
       const value = Reflect.apply(fn, receiver, args);
       const selected = saved?.operation || operation || inferred(owner, key);
 
-      const prefix = saved?.prefix ?? [];
-
-      return selected ? capture(value, owner, selected, prefix.length ? prefix[0] : args[0], kind, prefix.length + args.length) : value;
+      return selected ? capture(value, owner, selected, saved?.count ? saved.argument : args[0], kind, (saved?.count ?? 0) + args.length) : value;
     },
     construct(ctor: NativeConstructor, args: unknown[], operation: string): unknown {
       return capture(Reflect.construct(ctor, args), undefined, operation, args[0], 'native', args.length);

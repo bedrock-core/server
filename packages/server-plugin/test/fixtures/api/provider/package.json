@@ -1,0 +1,57 @@
+{
+  "name": "@fixture/trading",
+  "version": "1.0.0",
+  "type": "module",
+  "files": [
+    "dist/api"
+  ],
+  "dependencies": {
+    "@bedrock-core/server-runtime": "^0.4.0"
+  },
+  "exports": {
+    ".": {
+      "source": "./packs/BP/api/shop.ts",
+      "types": "./dist/api/types/entries/index.d.ts",
+      "bedrock-core-build": "./dist/api/entries/index.build.js",
+      "import": "./dist/api/entries/index.js"
+    },
+    "./values": {
+      "source": "./packs/BP/api/values.ts",
+      "types": "./dist/api/types/entries/values.d.ts",
+      "import": "./dist/api/entries/values.js"
+    },
+    "./types": {
+      "source": "./packs/BP/api/types.ts",
+      "types": "./dist/api/types/entries/types.d.ts"
+    },
+    "./manifest.json": {
+      "source": "./packs/BP/manifest.json",
+      "types": "./dist/api/types/entries/manifest.json.d.ts",
+      "import": "./dist/api/entries/manifest.json.js"
+    },
+    "./catalog": {
+      "source": "./packs/catalog/api.ts",
+      "types": "./dist/api/types/entries/catalog.d.ts",
+      "bedrock-core-build": "./dist/api/entries/catalog.build.js",
+      "import": "./dist/api/entries/catalog.js"
+    },
+    "./catalog/manifest.json": {
+      "source": "./packs/catalog/manifest.json",
+      "types": "./dist/api/types/entries/catalog/manifest.json.d.ts",
+      "import": "./dist/api/entries/catalog/manifest.json.js"
+    }
+  },
+  "bedrockCore": {
+    "api": {
+      "formatVersion": "1.0.0",
+      "manifests": {
+        ".": "./dist/api/identity/fixture_trading.json",
+        "./values": "./dist/api/identity/fixture_trading.json",
+        "./types": "./dist/api/identity/fixture_trading.json",
+        "./manifest.json": "./dist/api/identity/fixture_trading.json",
+        "./catalog": "./dist/api/identity/fixture_catalog.json",
+        "./catalog/manifest.json": "./dist/api/identity/fixture_catalog.json"
+      }
+    }
+  }
+}

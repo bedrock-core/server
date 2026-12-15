@@ -1,8 +1,8 @@
 type Token = null | boolean | number | string | readonly unknown[];
 type Node = readonly unknown[];
 
-/** Original copied values behind the read-only snapshot views. */
-export const snapshotSources = new WeakMap<object, object>();
+/** A live view owns its target. The target may itself contain the view in a cyclic graph. */
+export const snapshotSources = new WeakMap<object, WeakRef<object>>();
 
 /** An application value and, when necessary, its explicitly encoded object graph. */
 export interface EncodedData {
@@ -80,7 +80,7 @@ export function encodeData(value: unknown): EncodedData {
   const seen = new Map<object, number>();
 
   const visit = (input: unknown): Token => {
-    if (typeof input === 'object' && input !== null) { input = snapshotSources.get(input) ?? input; }
+    if (typeof input === 'object' && input !== null) { input = snapshotSources.get(input)?.deref() ?? input; }
 
     if (input === undefined) { return ['undefined']; }
 

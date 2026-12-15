@@ -1,11 +1,10 @@
 /**
- * Publishes local translations and serves cross-pack fixture calls. The main pack verifies
- * discovery, built-in publication, structured values and requests split across wire messages.
+ * Serves cross-pack fixture calls. The main pack verifies
+ * discovery, structured values and requests split across wire messages.
  */
 import { core } from '@bedrock-core/server-runtime';
 import { system } from '@minecraft/server';
 import { registerLoot } from '@bedrock-core/server-runtime/loot';
-import { createI18n, createResourceBundle } from '@bedrock-core/i18n';
 import { PEER_ECHO_MODULE, peerEchoShape, type StructuredPayload } from './contract';
 import manifest from '../manifest.json';
 
@@ -14,7 +13,6 @@ system.beforeEvents.startup.subscribe(({ blockComponentRegistry, itemComponentRe
   itemComponentRegistry.registerCustomComponent('core_fixture_peer:focus', {});
 });
 
-createI18n(createResourceBundle('core_fixture_peer', { en_US: { builtin: 'published without a translation reader' } }));
 declare module '@bedrock-core/server-runtime/loot' {
   interface LootConditionRegistry { 'core_fixture_peer:allowed': { enabled: boolean; toolLabel?: string } }
   interface LootFunctionRegistry { 'core_fixture_peer:stamp': { label: string } }
