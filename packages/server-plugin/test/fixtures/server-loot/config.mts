@@ -2,7 +2,7 @@ import { defineConfig } from '@bedrock-core/builder';
 import { generator } from '@bedrock-core/builder-generator';
 import { server } from '@bedrock-core/server-plugin';
 
-export default defineConfig({
+defineConfig({
   profiles: {
     default: {
       packs: {

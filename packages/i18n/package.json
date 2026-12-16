@@ -61,7 +61,7 @@
 		"vitest": "*"
 	},
 	"peerDependencies": {
-		"@bedrock-core/builder": "*",
+		"@bedrock-core/builder": "* || ^1.0.0-beta.1",
 		"@minecraft/server": ">=2.9.0 || >=2.10.0-0",
 		"@minecraft/vanilla-data": "1.26.50 || 1.26.60 || 1.26.70-preview.26"
 	},

@@ -29,15 +29,27 @@ function build(config: string, failure?: RegExp): { compilations: readonly { id:
   }
 }
 
+async function linkDependencies(project: string): Promise<string> {
+  const scope = path.join(project, 'node_modules/@bedrock-core');
+
+  await mkdir(scope, { recursive: true });
+  await symlink(path.join(dependencies, '@minecraft'), path.join(project, 'node_modules/@minecraft'), linkKind);
+  await symlink(path.resolve(path.dirname(cli), '..'), path.join(scope, 'builder'), linkKind);
+
+  for (const name of ['observable', 'server-plugin', 'server-runtime']) {
+    await symlink(path.join(dependencies, '@bedrock-core', name), path.join(scope, name), linkKind);
+  }
+
+  return scope;
+}
+
 async function installedConsumer(root: string, name: string, provider: string): Promise<string> {
   const project = path.join(root, name);
   const scope = path.join(project, 'node_modules', '@fixture');
 
   await cp(path.join(fixture, 'consumer'), project, { recursive: true });
   await mkdir(scope, { recursive: true });
-  await Promise.all(['@bedrock-core', '@minecraft'].map(async (scope) => {
-    await symlink(path.join(dependencies, scope), path.join(project, 'node_modules', scope), linkKind);
-  }));
+  await linkDependencies(project);
   await symlink(provider, path.join(scope, 'trading'), linkKind);
 
   return project;
@@ -52,7 +64,7 @@ test('build emits the provider and a portable npm client with independently usab
   const packageFile = path.join(provider, 'package.json');
 
   await cp(path.join(fixture, 'provider'), provider, { recursive: true });
-  await symlink(dependencies, path.join(provider, 'node_modules'), linkKind);
+  await linkDependencies(provider);
   const authoredPackage = await readFile(packageFile, 'utf8');
 
   build(config);
@@ -94,7 +106,7 @@ test('build emits the provider and a portable npm client with independently usab
 
   await cp(artifact, path.join(portable, 'dist/api'), { recursive: true });
   await cp(packageFile, path.join(portable, 'package.json'));
-  await symlink(dependencies, path.join(portable, 'node_modules'), linkKind);
+  await linkDependencies(portable);
   const consumer = await installedConsumer(root, 'package-consumer', portable);
   const options = {
     strict: true, noEmit: true, skipLibCheck: true,
@@ -159,16 +171,10 @@ test('builds the GameTest API projects against authored and packaged providers',
 
   await cp(path.join(samples, 'api'), root, { recursive: true });
 
-  const scope = path.join(root, 'node_modules/@bedrock-core');
-
-  await mkdir(scope, { recursive: true });
-  await symlink(path.join(dependencies, '@minecraft'), path.join(root, 'node_modules/@minecraft'), linkKind);
+  const scope = await linkDependencies(root);
   const local = {
     'api-provider': path.join(root, 'provider'),
     'api-optional': path.join(root, 'optional'),
-    'observable': path.join(dependencies, '@bedrock-core/observable'),
-    'server-runtime': path.join(dependencies, '@bedrock-core/server-runtime'),
-    'server-plugin': path.join(dependencies, '@bedrock-core/server-plugin'),
   };
 
   await Promise.all(Object.entries(local).map(async ([name, target]) => {

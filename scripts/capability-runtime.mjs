@@ -17,7 +17,7 @@ const names = [
 ];
 
 await mkdir(evidence, { recursive: true });
-const built = await buildFixtures('capability-runtime', '1.26.60');
+const built = await buildFixtures('capability-runtime');
 const hashes = Object.fromEntries(await Promise.all(Object.values(built.outputPaths).map(async folder => [path.basename(folder), createHash('sha256').update(await readFile(path.join(folder, 'scripts/main.js'))).digest('hex')])));
 
 if (!process.argv.includes('--build-only')) {

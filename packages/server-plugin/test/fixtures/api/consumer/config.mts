@@ -1,5 +1,5 @@
+import { defineConfig, type BuildPlugin } from '@bedrock-core/builder';
 import server from '@bedrock-core/server-plugin';
-import type { BuildPlugin, ProjectConfig } from '@bedrock-core/builder';
 
 const generateQuotePreview: BuildPlugin = {
   name: 'quote-preview',
@@ -13,11 +13,11 @@ const generateQuotePreview: BuildPlugin = {
   },
 };
 
-export default {
+defineConfig({
   profiles: {
     default: {
       packs: { client: { input: 'packs/BP', output: 'dist/client' } },
       plugins: [server(), generateQuotePreview],
     },
   },
-} satisfies ProjectConfig;
+});

@@ -28,11 +28,12 @@
 		"@minecraft/server": "*",
 		"@minecraft/server-gametest": "*",
 		"@minecraft/server-ui": "*",
-		"@minecraft/vanilla-data": "*"
+		"@minecraft/vanilla-data": "*",
+		"@bedrock-core/i18n": "workspace:^"
 	},
 	"devDependencies": {
-		"@bedrock-core/builder": "0.3.0",
-		"@bedrock-core/builder-generator": "0.3.0",
+		"@bedrock-core/builder": "1.0.0-beta.1",
+		"@bedrock-core/builder-generator": "1.0.0-beta.1",
 		"@bedrock-core/server-plugin": "workspace:^",
 		"@eslint/js": "*",
 		"@eslint/json": "*",
