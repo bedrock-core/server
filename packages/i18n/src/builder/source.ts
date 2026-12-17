@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { ESTree, ModuleEvaluation, ModuleEvaluationOptions, ModuleRule, PluginApi } from '@bedrock-core/builder';
+import type { ESTree, ModuleEvaluation, ModuleEvaluationOptions, TransformHandler, PluginContext } from '@bedrock-core/builder';
 
-type JavaScript = PluginApi['javascript'];
+type JavaScript = PluginContext['javascript'];
 
 const runtimeModules = new Set(['@bedrock-core/i18n', '@bedrock-core/server/i18n']);
 const capture = '__bedrockCoreI18nCapture';
@@ -155,7 +155,7 @@ export async function evaluateResources(files: readonly string[], entry: Resourc
   return { resources, inputs, source: { file: entry.file, exportName: exports[values.indexOf(instance)][0], locales: captured.locales, options: { namespace, defaultLocale } } };
 }
 
-export function bindBundle(code: string, file: string, artifact: string, javascript: JavaScript, library = false): ReturnType<ModuleRule['transform']> {
+export function bindBundle(code: string, file: string, artifact: string, javascript: JavaScript, library = false): ReturnType<TransformHandler> {
   const call = creation(code, file, javascript);
 
   if (!call) { return null; }

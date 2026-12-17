@@ -1,6 +1,6 @@
 import { realpathSync, readFileSync } from 'node:fs';
 import { basename, isAbsolute, join, relative, resolve } from 'node:path';
-import { isBehaviorPack, isResourcePack, type Artifact, type BuildPlugin, type PackInfo } from '@bedrock-core/builder';
+import { isBehaviorPack, isResourcePack, type Artifact, type BuildPlugin, type BuildHooks, type TransformOptions, type PackInfo } from '@bedrock-core/builder';
 import { planI18n } from './compile.ts';
 import { discoverI18nLibs, LOCALE_FILE_RE } from './libs.ts';
 import { bindBundle, creation, evaluateResources } from './source.ts';
@@ -23,8 +23,8 @@ function sourceKey(file: string): string {
 
 export function i18n(settings: I18nSettings = {}): BuildPlugin {
   return {
-    name: 'i18n', when: isResourcePack,
-    setup(api): void {
+    name: 'i18n', filter: { kind: 'resource' },
+    configResolved(api): BuildHooks {
       const { javascript, parseJson } = api;
       const selected = settings.resourcePack ?? settings.owner;
 
@@ -77,50 +77,52 @@ export function i18n(settings: I18nSettings = {}): BuildPlugin {
         return pending;
       };
 
+      const transform: TransformOptions[] = [];
+
       for (const target of ['build-time', 'runtime'] as const) {
         for (const library of libraries) {
-          api.module({
-            root: resolve(realpathSync(library.pkgDir), relative(library.pkgDir, library.dir)), include: 'index.{ts,mts,js,mjs}', target,
+          const root = resolve(realpathSync(library.pkgDir), relative(library.pkgDir, library.dir));
+
+          transform.push({
+            filter: { target, id: /\/index\.[cm]?[jt]s$/ },
             includeLinked: true, when: usesTranslations,
             cache: JSON.stringify([library.namespace, active.map(resource => [resource.id, resource.namespace])]),
-            transform(code, file, { pack }) {
-              if (!creation(code, file.absolutePath, javascript)) { return null; }
+            handler(code, id, { pack }) {
+              if (!entryPattern.test(relative(root, id)) || !creation(code, id, javascript)) { return null; }
 
               const owners = active.filter(resource => resource.id === pack.id || pack.dependencies.includes(resource.id));
               const owner = owners.length === 1 ? owners[0] : owners.find(resource => resource.namespace === pack.namespace);
 
               if (!owner && owners.length > 1) { throw new Error(pack.id + ': ambiguous translation owner for ' + library.name); }
 
-              return owner ? bindBundle(code, file.absolutePath, artifactId(owner.id) + ':' + library.namespace, javascript, true) : null;
+              return owner ? bindBundle(code, id, artifactId(owner.id) + ':' + library.namespace, javascript, true) : null;
             },
           });
         }
 
-        api.module({
-          include: '**/' + directory + '/index.*', projectRelative: true, target, cache: bindings,
+        transform.push({
+          filter: { target, id: '**/' + directory + '/index.*' }, cache: bindings,
           includeLinked: true, when: usesTranslations,
-          transform(code, file) {
-            const owner = authored.get(sourceKey(file.absolutePath));
+          handler(code, id) {
+            const owner = authored.get(sourceKey(id));
 
             if (!owner) { return null; }
 
-            return bindBundle(code, file.absolutePath, artifactId(owner), javascript);
+            return bindBundle(code, id, artifactId(owner), javascript);
           },
         });
       }
 
-      api.file({
+      const buildPack: BuildHooks['buildPack'] = {
         when: pack => activeIds.has(pack.id),
-        include: ['texts/*', directory + '/*', '*.json*', 'manifest.*'],
-        batch: true,
+        filter: { id: ['texts/*', directory + '/*', '*.json*', 'manifest.*'] },
         readManifests: true,
-        consume: false,
-        schedule: pack => ({ parallel: true, producesPrefixes: ['i18n:' + pack.id + ':'] }),
+        artifacts: pack => ({ producesPrefixes: ['i18n:' + pack.id + ':'] }),
         cache: settings.vanilla ? undefined : JSON.stringify([settings, libraries, [...activeIds], api.packs.map(pack => [pack.id, pack.display, pack.dependencies])]),
-        async transform(file, context) {
-          const pack = context.pack;
+        async handler(pack) {
+          const file = this.files[0];
 
-          await Promise.all([...discoveryInputs].map(path => context.watchFile(path)));
+          await Promise.all([...discoveryInputs].map(path => this.watchFile(path)));
           const consumers = linked(pack);
           const displayOwners = consumers.filter(owner => (!owner.namespace || owner.namespace === pack.namespace)
             && active.filter(candidate => owner.dependencies.includes(candidate.id)).length === 1);
@@ -146,14 +148,14 @@ export function i18n(settings: I18nSettings = {}): BuildPlugin {
           const { result, pending, language, clientTables } = await planI18n({
             ...settings, root: api.root, sourceDir: join(pack.root, directory), namespace: pack.namespace ?? '',
             packs, metadata, moduleName, typesDir, warn: message => console.warn('[i18n:' + pack.id + '] ' + message),
-          }, (files, entry) => evaluateResources(files, entry, evaluation => context.evaluateModule(file, evaluation),
+          }, (files, entry) => evaluateResources(files, entry, evaluation => this.evaluateModule(file, evaluation),
             { tsconfig: settings.tsconfig }), { javascript, parseJson }, { fetchVanilla, vanillaExtensionModule, libraries });
 
-          await Promise.all(result.inputs.map(path => context.watchFile(path)));
+          await Promise.all(result.inputs.map(path => this.watchFile(path)));
 
           if (!result.bundle) { return; }
 
-          context.consume(result.inputs.filter((path) => {
+          this.consume(result.inputs.filter((path) => {
             const name = relative(pack.root, path).replaceAll('\\', '/');
 
             return name.startsWith(directory + '/') && (/\.[cm]?[jt]sx?$/.test(name) || LOCALE_FILE_RE.test(sourceName(name)));
@@ -210,7 +212,9 @@ export function i18n(settings: I18nSettings = {}): BuildPlugin {
 
           return artifacts;
         },
-      });
+      };
+
+      return { transform, buildPack };
     },
   };
 }

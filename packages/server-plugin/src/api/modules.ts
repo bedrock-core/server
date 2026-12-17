@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { PackInfo, PluginApi } from '@bedrock-core/builder';
+import type { PackInfo, PluginContext } from '@bedrock-core/builder';
 import { apiPackageMetadata, hasApiExports, moduleManifestPath, resolveManifest, scriptOutputManifest } from '@bedrock-core/builder/manifest';
 import type { JsonObject } from '@bedrock-core/builder/manifest';
 import { inspect } from './contracts.ts';
@@ -56,7 +56,7 @@ function contract(pkg: ApiPackage, subpath: string, manifest: JsonObject): ApiMo
 }
 
 /** Resolve public entries to the selected profile's actual pack manifests. */
-export async function projectApis(api: PluginApi): Promise<{ project: ApiPackage; modules: ApiModule[] } | undefined> {
+export async function projectApis(api: PluginContext): Promise<{ project: ApiPackage; modules: ApiModule[] } | undefined> {
   const packageInfo = readPackage(api.root);
 
   if (!packageInfo || !hasApiExports(packageInfo.metadata)) {
@@ -142,7 +142,7 @@ export interface ApiImport {
   load(buildTime: boolean): ApiModule | string;
 }
 
-export function apiImports(api: PluginApi): (name: string) => Promise<ApiImport | undefined> {
+export function apiImports(api: PluginContext): (name: string) => Promise<ApiImport | undefined> {
   const packages = new Map<string, ApiPackage | undefined>();
   const manifests = new Map<string, ReturnType<typeof resolveManifest>>();
   const imports = new Map<string, Promise<ApiImport | undefined>>();

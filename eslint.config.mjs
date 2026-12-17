@@ -132,6 +132,19 @@ export default defineConfig([
     },
   },
 
+  {
+    files: ['packages/i18n/src/builder/**/*.ts', 'packages/i18n/test/*.ts', 'packages/i18n/vitest.config.ts'],
+    languageOptions: {
+      parserOptions: { projectService: false, project: './packages/i18n/tsconfig.builder.json' },
+    },
+  },
+  {
+    files: ['packages/*/*.config.ts', 'packages/test-fixtures/packs/**/loot_tables/**/*.ts'],
+    languageOptions: {
+      parserOptions: { projectService: false, project: './scripts/tsconfig.json' },
+    },
+  },
+
   // Generator filter files
   {
     files: ['**/*.ts', '**/*.tsx'],

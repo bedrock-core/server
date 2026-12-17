@@ -8,7 +8,7 @@ import type { Codec } from '../src/api';
 import { decodeWire, encodeBatch } from '../../sync/src/wire';
 import { encodeEnvelope } from '../../sync/src/envelope';
 import { BUS_CHANNEL, MessageType } from '../../sync/src/constants';
-import { defineRegistry, registryReference, Registry, type Declaration, type Installation, type RegistryAccessor, type RegistryDefinition } from '../src/library';
+import { defineRegistry, registryReference, Registry, type Declaration, type Installation, type InstallationLifetime, type RegistryAccessor, type RegistryDefinition } from '../src/library';
 import { getLoot, registerLoot, type LootService } from '../src/loot';
 import { registerGeneratedPackLoot } from '../src/loot/publish';
 
@@ -444,6 +444,7 @@ describe('public package peers over the Runtime transport', () => {
     const owner = runtime();
     const install = vi.fn();
 
+    // @ts-expect-error Runtime reserves stop and rejects the same collision at runtime.
     expect(() => owner.register({ manifest: manifest('collision'), stop: { install } })).toThrow('member \'stop\' is reserved');
     expect(install).not.toHaveBeenCalled();
     expect(owner.registered).toBe(false);
@@ -2636,7 +2637,7 @@ describe('public package peers over the Runtime transport', () => {
     expect(() => owner.register({
       manifest: manifest('rollback'),
       first: { install() { return { value: undefined, stop: first }; } },
-      failed: { install(_core, lifetime): never { lifetime.defer(failed); throw new Error('install failed'); } },
+      failed: { install(_core: RuntimeInstance, lifetime: InstallationLifetime): never { lifetime.defer(failed); throw new Error('install failed'); } },
     })).toThrow('install failed');
     expect(first).toHaveBeenCalledTimes(1);
     expect(failed).toHaveBeenCalledTimes(1);

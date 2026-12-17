@@ -62,7 +62,7 @@ export function inspect(pkg: ApiPackage, moduleName: string, declaration: string
   const program = api.createProgram([declaration], {
     ...configured && moduleResolutionOptions(configured.options),
     target: ts.ScriptTarget.ESNext, module: ModuleKind.ESNext, moduleResolution: ModuleResolutionKind.Bundler,
-    allowJs: true, checkJs: true, strict: true, skipLibCheck: true, types: [], noEmit: true, allowImportingTsExtensions: true, resolveJsonModule: true,
+    allowJs: true, checkJs: true, strict: true, skipLibCheck: true, types: [], noEmit: true, resolveJsonModule: true,
   });
   const checker = program.getProject().checker;
   const file = program.getSourceFile(declaration);

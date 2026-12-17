@@ -22,14 +22,14 @@
 	},
 	"dependencies": {
 		"@bedrock-core/db": "workspace:^",
+		"@bedrock-core/i18n": "workspace:^",
 		"@bedrock-core/observable": "workspace:^",
 		"@bedrock-core/server-runtime": "workspace:^",
 		"@bedrock-core/sync": "workspace:^",
 		"@minecraft/server": "*",
 		"@minecraft/server-gametest": "*",
 		"@minecraft/server-ui": "*",
-		"@minecraft/vanilla-data": "*",
-		"@bedrock-core/i18n": "workspace:^"
+		"@minecraft/vanilla-data": "*"
 	},
 	"devDependencies": {
 		"@bedrock-core/builder": "1.0.0-beta.1",

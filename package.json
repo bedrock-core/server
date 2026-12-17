@@ -49,8 +49,10 @@
 		"packages/test-fixtures"
 	],
 	"resolutions": {
-		"@bedrock-core/bds-runner": "0.3.1",
-		"@bedrock-core/bedrock-types": "26.50.5",
+		"@bedrock-core/builder": "portal:../builder",
+		"@bedrock-core/builder-generator": "link:../builder/packages/generator",
+		"@bedrock-core/bds-runner": "portal:../bds-runner",
+		"@bedrock-core/bedrock-types": "link:../builder/packages/bedrock-types",
 		"@minecraft/server": "2.10.0",
 		"@minecraft/server-gametest": "1.0.0-beta.1.26.50-stable",
 		"@minecraft/server-ui": "2.2.0",
@@ -66,6 +68,7 @@
 		"vitest": "^4.1.10"
 	},
 	"scripts": {
+		"typecheck": "tsc -p tsconfig.json && tsc -p scripts && tsc -p packages/test-fixtures && tsc -p packages/server-plugin && tsc -p packages/i18n/tsconfig.builder.json",
 		"build": "yarn workspaces foreach -ptA --exclude '@bedrock-core/server' run build",
 		"build:libs": "yarn workspaces foreach -A -pt --no-private --exclude '@bedrock-core/server' run build",
 		"lint:libs": "yarn workspaces foreach -A -pt --no-private --exclude '@bedrock-core/server' run lint",

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { PluginApi } from '@bedrock-core/builder';
+import type { PluginContext } from '@bedrock-core/builder';
 import { findEntry, type ResourceEntry, type ResourceEvaluation } from './source.ts';
 import { bundleDtsText, resourceExtensionsDtsText } from './dts.ts';
 import { flattenNesting, templateVars, toPositional } from './interp.ts';
@@ -53,7 +53,7 @@ function message(error: unknown): string {
 
 export async function planI18n(options: I18nOptions,
   evaluate: (files: readonly string[], entry?: ResourceEntry) => Promise<ResourceEvaluation>,
-  { javascript, parseJson }: Pick<PluginApi, 'javascript' | 'parseJson'>,
+  { javascript, parseJson }: Pick<PluginContext, 'javascript' | 'parseJson'>,
   build?: { fetchVanilla: typeof fetchVanillaLang; vanillaExtensionModule?: string; libraries: ReturnType<typeof discoverI18nLibs> }): Promise<TranslationPlan> {
   const staged = build !== undefined;
   const fetchVanilla = build?.fetchVanilla ?? fetchVanillaLang;

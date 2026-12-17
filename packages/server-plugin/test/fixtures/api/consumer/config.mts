@@ -3,13 +3,14 @@ import server from '@bedrock-core/server-plugin';
 
 const generateQuotePreview: BuildPlugin = {
   name: 'quote-preview',
-  setup(api) {
-    api.file({
-      include: 'quote-preview.ts',
-      async transform(file, context) {
-        return [{ kind: 'json', pack: context.pack.id, path: 'quote-preview.json', value: await context.evaluate(file) }];
-      },
-    });
+  buildPack: {
+    filter: { id: 'quote-preview.ts' },
+    async handler(pack) {
+      const [file] = this.files;
+
+      this.consume([file.absolutePath]);
+      return [{ kind: 'json', pack: pack.id, path: 'quote-preview.json', value: await this.evaluate(file) }];
+    },
   },
 };
 

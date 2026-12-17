@@ -4,5 +4,11 @@
     "types": ["node"],
     "allowImportingTsExtensions": true
   },
-  "include": ["*.ts"]
+  "include": [
+    "**/*.ts",
+    "../packages/*/*.config.ts",
+    "../packages/test-fixtures/config.mts",
+    "../packages/test-fixtures/packs/**/loot_tables/**/*.ts"
+  ],
+  "exclude": ["../**/node_modules"]
 }

@@ -2,7 +2,7 @@ import { readFile, realpath } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { PluginApi } from '@bedrock-core/builder';
+import type { PluginContext } from '@bedrock-core/builder';
 
 const lootEntry = '@bedrock-core/server-runtime/loot';
 const contractEntry = '@bedrock-core/server-runtime/loot/contract';
@@ -27,7 +27,7 @@ interface LootRuntime {
   contractSource: string;
 }
 
-export async function resolveLootRuntime(api: PluginApi): Promise<LootRuntime | undefined> {
+export async function resolveLootRuntime(api: PluginContext): Promise<LootRuntime | undefined> {
   const require = createRequire(join(api.root, 'package.json'));
   let entry: string;
   let contractFile: string;
@@ -49,7 +49,7 @@ export async function resolveLootRuntime(api: PluginApi): Promise<LootRuntime | 
   return { root: dirname(entry), entry, contract, contractSource };
 }
 
-export async function loadLootSupport(api: PluginApi, runtime: LootRuntime): Promise<{ specification: LootSupport; fingerprint: unknown }> {
+export async function loadLootSupport(api: PluginContext, runtime: LootRuntime): Promise<{ specification: LootSupport; fingerprint: unknown }> {
   const { lootSupport, lootId, lootMarker, lootModifierTargets, someLootNode } = runtime.contract;
   const specification: LootSupport = { ...lootSupport, lootId, lootMarker, lootModifierTargets, someLootNode };
   const require = createRequire(runtime.entry);

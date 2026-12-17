@@ -32,7 +32,7 @@ describe('in-game capability worker definitions', () => {
     const bound = bindCapabilityWorker(declared, { multiplier: 2 });
     const a = bound.worker(context, undefined), b = bound.worker(context, { value: 4, ticks: 1 });
 
-    expect(a.command(3)).toBe(6);
+    expect(a.command(3, { ...context, client: context.assignment.worker, sequence: 1 })).toBe(6);
     expect(b.snapshot()).toEqual({ value: 4, ticks: 1 });
     expect(bound.accept).toBe(declared.accept);
     expect(Object.isFrozen(declared.accept)).toBe(true);

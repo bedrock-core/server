@@ -1,6 +1,6 @@
 import { observable } from '@bedrock-core/observable';
-import { Price } from './values.ts';
-import type { Order } from './types.ts';
+import { Price } from './values';
+import type { Order } from './types';
 
 const market = observable<string>('main');
 const privateRate = 1729;

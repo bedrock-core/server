@@ -42,14 +42,14 @@
 	],
 	"sideEffects": false,
 	"scripts": {
-		"build": "tsc -p tsconfig.json",
+		"build": "tsc -p tsconfig.json && tsc -p tsconfig.builder.json",
 		"lint": "eslint .",
 		"test": "vitest run",
 		"test:builder": "node --test test/builder.test.ts",
 		"coverage": "vitest run --coverage"
 	},
 	"devDependencies": {
-		"@bedrock-core/builder": "link:../../../builder",
+		"@bedrock-core/builder": "1.0.0-beta.1",
 		"@minecraft/common": "1.2.0",
 		"@minecraft/server": "*",
 		"@minecraft/vanilla-data": "*",
@@ -61,7 +61,7 @@
 		"vitest": "*"
 	},
 	"peerDependencies": {
-		"@bedrock-core/builder": "* || ^1.0.0-beta.1",
+		"@bedrock-core/builder": "^1.0.0-beta.1",
 		"@minecraft/server": ">=2.9.0 || >=2.10.0-0",
 		"@minecraft/vanilla-data": "1.26.50 || 1.26.60 || 1.26.70-preview.26"
 	},

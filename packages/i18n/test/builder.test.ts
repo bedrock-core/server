@@ -25,7 +25,7 @@ const lang = async (root: string, locale: string) => parseLang(await text(root, 
 
 async function checkTypes(root: string, files: readonly string[]) {
   const tsconfig = await put(root, 'tsconfig.json', JSON.stringify({
-    compilerOptions: { target: 'ESNext', strict: true, noEmit: true, module: 'Preserve', moduleResolution: 'Bundler', allowImportingTsExtensions: true },
+    compilerOptions: { target: 'ESNext', strict: true, noEmit: true, module: 'Preserve', moduleResolution: 'Bundler' },
     files: files.map(file => relative(root, file).replaceAll('\\', '/')),
   }));
   const compiler = fileURLToPath(import.meta.resolve('typescript/package.json'));
@@ -94,7 +94,7 @@ test('both authored and generated runtime imports use the same bundle and expose
     dependencies: [{ uuid: resource.header.uuid, version: resource.header.version }],
   }));
   await put(root, 'packs/gameplay/scripts/main.ts', [
-    'import { i18n } from \'../../resources/texts/index.mts\';',
+    'import { i18n } from \'../../resources/texts/index.mjs\';',
     'import scoped from \'@bedrock-core/generated/i18n/resources\';',
     'import bundle from \'@bedrock-core/generated/i18n\';',
     'export const same = scoped === bundle && bundle === i18n.bundle;',
@@ -170,7 +170,7 @@ test('ships library and vanilla keys with typed selectors, override validation a
   assert.match(vanilla, /} & string;/);
 
   const consumer = await put(root, 'typed.ts', [
-    'import { i18n } from \'./packs/resources/texts/index.mts\';',
+    'import { i18n } from \'./packs/resources/texts/index.mjs\';',
     'import bundle from \'@bedrock-core/generated/i18n\';',
     'i18n.key($ => $.trail.closing);',
     'i18n.t($ => $.counter.sale, { player: \'Alex\', item: \'Map\' });',

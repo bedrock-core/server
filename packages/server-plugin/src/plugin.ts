@@ -1,7 +1,6 @@
-import { basename } from 'node:path';
-import { isBehaviorPack } from '@bedrock-core/builder';
-import type { BuildPlugin } from '@bedrock-core/builder';
-import { registerApiBuild } from './api/build.ts';
+import { resolve } from 'node:path';
+import type { BuildHooks, BuildPlugin } from '@bedrock-core/builder';
+import { apiHooks } from './api/build.ts';
 import { compileLoot, lootTransfer, object } from './loot.ts';
 import { loadLootSupport, lootPublisher, resolveLootRuntime } from './support.ts';
 
@@ -15,15 +14,15 @@ export interface ServerPluginOptions {
 export function server({ apiOutDir = 'dist/api' }: ServerPluginOptions = {}): BuildPlugin {
   return {
     name: 'server',
-    when: isBehaviorPack,
-    async setup(api): Promise<void> {
-      await registerApiBuild(api, apiOutDir);
+    filter: { kind: 'behavior' },
+    async configResolved(api): Promise<BuildHooks> {
+      const hooks = await apiHooks(api, apiOutDir);
 
       const runtime = await resolveLootRuntime(api);
       let support: ReturnType<typeof loadLootSupport> | undefined;
       const linked = new Map(api.packs.map(pack => [pack.id, pack.namespace]));
 
-      api.finalize(async (context) => {
+      hooks.finalize.push(async (context) => {
         const { pack } = context;
         const paths = [...context.files(pack.id, 'loot_tables/**/*.json')].sort();
 
@@ -76,9 +75,11 @@ export function server({ apiOutDir = 'dist/api' }: ServerPluginOptions = {}): Bu
       if (runtime) {
         const { lootTransferName: transferName, lootTransferSlots: { size } } = runtime.contract;
 
-        api.module({
-          root: runtime.root, include: basename(runtime.entry), target: 'runtime', cache: JSON.stringify(lootTransfer(transferName, size)),
-          transform(_code, _file, { emit, pack }) {
+        const transform: BuildHooks['transform'] = {
+          cache: JSON.stringify(lootTransfer(transferName, size)),
+          handler(_code, id, { emit, pack }) {
+            if (resolve(id) !== resolve(runtime.entry)) { return null; }
+
             if (pack.namespace) {
               emit({ kind: 'json', pack: pack.id, path: `entities/${pack.namespace}/${transferName}.json`,
                 value: lootTransfer(`${pack.namespace}:${transferName}`, size) });
@@ -86,8 +87,12 @@ export function server({ apiOutDir = 'dist/api' }: ServerPluginOptions = {}): Bu
 
             return null;
           },
-        });
+        };
+
+        return { ...hooks, transform };
       }
+
+      return hooks;
     },
   };
 }

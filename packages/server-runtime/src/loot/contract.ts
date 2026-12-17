@@ -1,4 +1,4 @@
-import { isRecord } from '../guards.ts';
+import { isRecord } from '#guards';
 import support from './support.json' with { type: 'json' };
 
 export const lootMarker = '§0@bedrock-core/loot/';
@@ -9,7 +9,7 @@ export const lootModifierTargets = {
   entity_drop: 'entity',
   block_break: 'block',
   entity_equipment: 'entity',
-} as const satisfies Record<import('./data.ts').LootModifier['target']['source'], 'block' | 'entity'>;
+} as const satisfies Record<import('./data').LootModifier['target']['source'], 'block' | 'entity'>;
 export const lootSupport = support;
 
 export const lootKinds = ['modifiers', 'predicates', 'item_modifiers', 'tables'] as const;

@@ -21,6 +21,9 @@
 	],
 	"repository": "github:bedrock-core/server",
 	"type": "module",
+	"imports": {
+		"#guards": "./src/guards.ts"
+	},
 	"exports": {
 		"./loot/contract": "./src/loot/contract.ts",
 		"./loot/support.json": "./src/loot/support.json",

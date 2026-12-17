@@ -2,7 +2,7 @@ import { isBuiltin } from 'node:module';
 import path from 'node:path';
 import * as ts from 'typescript-native/ast';
 import { formatDiagnostics, ModuleKind, ModuleResolutionKind, type RawCompilerOptions } from 'typescript-native/sync';
-import type { BuildOutputFile, PluginApi } from '@bedrock-core/builder';
+import type { BuildOutputFile, PluginContext } from '@bedrock-core/builder';
 import { scriptOutputManifest } from '@bedrock-core/builder/manifest';
 import type { ApiModule } from './contracts.ts';
 import { hasBindings } from './modules.ts';
@@ -24,7 +24,7 @@ const relativeImport = (from: string, to: string): string => {
 };
 
 /** Emit client entries, declarations and owning pack identities for public exports. */
-export async function emitApiPackage(api: PluginApi, root: string, modules: readonly ApiModule[],
+export async function emitApiPackage(api: PluginContext, root: string, modules: readonly ApiModule[],
   watchInput: (path: string, kind?: 'file' | 'path') => Promise<void>): Promise<BuildOutputFile[]> {
   const output = path.join(root, '.bedrock-core', 'api-declarations');
   const typeSources = path.join(output, 'types', 'source');
@@ -109,7 +109,7 @@ export async function emitApiPackage(api: PluginApi, root: string, modules: read
     target: ts.ScriptTarget.ESNext, module: ModuleKind.ESNext, moduleResolution: ModuleResolutionKind.Bundler,
     strict: true, skipLibCheck: true, allowJs: true, composite: false, incremental: false,
     noEmit: false, declaration: true, declarationMap: false, emitDeclarationOnly: true, declarationDir: undefined,
-    resolveJsonModule: true, allowImportingTsExtensions: true, types: [], rootDir: root, outDir: typeSources,
+    resolveJsonModule: true, types: [], rootDir: root, outDir: typeSources,
   };
 
   const program = compiler.createProgram([...new Set([...sources.keys()].map(module => module.declaration))], options);

@@ -4,9 +4,9 @@ import type {
 import type { Entity, EntityComponentTypes, ItemStack, Vector3 } from '@minecraft/server';
 import { hasOwnKey, isRecord } from '../guards.js';
 import support from './support.json' with { type: 'json' };
-import { lootId, lootKinds, type PublishedLoot, type LootRecord } from './contract.ts';
+import { lootId, lootKinds, type PublishedLoot, type LootRecord } from './contract';
 
-export { lootId, lootKinds, someLootNode, type LootKind, type PublishedLoot, type LootRecord } from './contract.ts';
+export { lootId, lootKinds, someLootNode, type LootKind, type PublishedLoot, type LootRecord } from './contract';
 
 export type LootRange = number | { min: number; max: number };
 type IntegerBounds = number | { min?: number; max?: number };

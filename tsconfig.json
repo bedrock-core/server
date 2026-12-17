@@ -19,7 +19,17 @@
 		"esModuleInterop": true,
 		"forceConsistentCasingInFileNames": true
 	},
+	"include": [
+		"src",
+		"types",
+		"packages/*/src",
+		"packages/*/test"
+	],
 	"exclude": [
+		"packages/server-plugin",
+		"packages/test-fixtures",
+		"packages/i18n/src/builder",
+		"packages/i18n/test",
 		"node_modules",
 		"**/node_modules"
 	]

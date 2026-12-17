@@ -1,7 +1,7 @@
 import { getLoot, type LootContext } from '@bedrock-core/server-runtime/loot';
 import { system, world, type ItemStack } from '@minecraft/server';
 import { register, type Test } from '@minecraft/server-gametest';
-import { comparisonTarget, directory } from '../../../../../src/loot-alternatives.ts';
+import { comparisonTarget, directory } from '../../../../../src/loot-alternatives';
 
 type Roll = () => ItemStack[];
 const sampleSize = 10_000;

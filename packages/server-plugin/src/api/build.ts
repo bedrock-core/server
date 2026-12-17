@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { PackInfo, PluginApi } from '@bedrock-core/builder';
+import type { BuildHooks, FinalizeHook, PackInfo, PluginContext, RolldownHook } from '@bedrock-core/builder';
 import type { ApiModule } from './contracts.ts';
 import { apiImports, hasBindings, projectApis } from './modules.ts';
 import { emitApiPackage } from './package.ts';
@@ -34,7 +34,16 @@ function dependencies(pack: PackInfo): ReadonlySet<string> {
     : []));
 }
 
-export async function registerApiBuild(api: PluginApi, outputDirectory: string): Promise<void> {
+type ApiHooks = {
+  finalize: FinalizeHook[];
+  rolldown: RolldownHook[];
+  outputDirectory?: BuildHooks['outputDirectory'];
+};
+
+export async function apiHooks(api: PluginContext, outputDirectory: string): Promise<ApiHooks> {
+  const finalize: ApiHooks['finalize'] = [];
+  const rolldown: ApiHooks['rolldown'] = [];
+  let output: BuildHooks['outputDirectory'];
   const provided = await projectApis(api);
   const projectName = provided?.project.metadata.name;
 
@@ -53,19 +62,20 @@ export async function registerApiBuild(api: PluginApi, outputDirectory: string):
       owners.set(module.uuid, entries);
     }
 
-    api.finalize(({ pack, emit }) => {
+    finalize.push({ when: pack => owners.has(pack.uuid), handler({ pack, emit }) {
       const entries = owners.get(pack.uuid)!;
 
       emit({
         kind: 'module', pack: pack.id, id: `virtual:server/api/${pack.id}`,
         beforeEntry: true, code: providerSource(entries),
       });
-    }, { when: pack => owners.has(pack.uuid) });
+    } });
 
     const manifests = api.selectedPacks.map(pack => pack.manifest);
     const key = [manifests, modules.map(({ inputs: _, ...module }) => module)];
 
-    api.outputDirectory(outputDirectory, ({ reuse }) => reuse(key, watchFile => emitApiPackage(api, project.root, modules, watchFile)));
+    output = { directory: outputDirectory, produce: ({ reuse }): ReturnType<typeof emitApiPackage> =>
+      reuse(key, watchFile => emitApiPackage(api, project.root, modules, watchFile)) };
   }
 
   const resolveApi = apiImports(api);
@@ -82,56 +92,61 @@ export async function registerApiBuild(api: PluginApi, outputDirectory: string):
     for (const target of ['runtime', 'build-time'] as const) {
       const clients = new Map<string, ApiModule>();
 
-      api.rolldown({
-        name: 'bedrock-core:server-api',
-        async resolveId(source, importer) {
-          if (source.startsWith('.') || source.startsWith('#') || source.includes(':') || path.isAbsolute(source)
-            || source.startsWith('@minecraft/')) {
-            return null;
-          }
+      rolldown.push({
+        filter: { target }, when,
+        plugin: {
+          name: 'bedrock-core:server-api',
+          async resolveId(source, importer) {
+            if (source.startsWith('.') || source.startsWith('#') || source.includes(':') || path.isAbsolute(source)
+              || source.startsWith('@minecraft/')) {
+              return null;
+            }
 
-          if (source.startsWith('@bedrock-core/server-runtime/') || source === '@bedrock-core/server-runtime') {
-            const from = path.join(api.root, 'package.json');
+            if (source.startsWith('@bedrock-core/server-runtime/') || source === '@bedrock-core/server-runtime') {
+              const from = path.join(api.root, 'package.json');
 
-            return importer === from ? null : await this.resolve(source, from, { skipSelf: true });
-          }
+              return importer === from ? null : await this.resolve(source, from, { skipSelf: true });
+            }
 
-          if (typeof projectName === 'string' && (source === projectName || source.startsWith(projectName + '/'))) {
-            return null;
-          }
+            if (typeof projectName === 'string' && (source === projectName || source.startsWith(projectName + '/'))) {
+              return null;
+            }
 
-          const dependency = await resolveApi(source);
+            const dependency = await resolveApi(source);
 
-          if (!dependency) {
-            return null;
-          }
+            if (!dependency) {
+              return null;
+            }
 
-          if (!required.has(dependency.owner.uuid.toLowerCase())) {
-            this.error(`Public API ${source} belongs to another pack. Declare its owner in the dependencies of ${pack.id}.`);
-          }
+            if (!required.has(dependency.owner.uuid.toLowerCase())) {
+              this.error(`Public API ${source} belongs to another pack. Declare its owner in the dependencies of ${pack.id}.`);
+            }
 
-          const entry = dependency.load(target === 'build-time');
+            const entry = dependency.load(target === 'build-time');
 
-          if (typeof entry === 'string') {
-            return entry;
-          }
+            if (typeof entry === 'string') {
+              return entry;
+            }
 
-          if (!Object.keys(entry.shape.members).length) {
-            this.error('Public API ' + source + ' has no executable bindings. Use an import type.');
-          }
+            if (!Object.keys(entry.shape.members).length) {
+              this.error('Public API ' + source + ' has no executable bindings. Use an import type.');
+            }
 
-          const id = importPrefix + source;
+            const id = importPrefix + source;
 
-          clients.set(id, entry);
+            clients.set(id, entry);
 
-          return id;
+            return id;
+          },
+          load(id) {
+            const module = clients.get(id);
+
+            return module ? { code: clientSource(module, file => file), moduleType: 'js' } : null;
+          },
         },
-        load(id) {
-          const module = clients.get(id);
-
-          return module ? { code: clientSource(module, file => file), moduleType: 'js' } : null;
-        },
-      }, { when, target });
+      });
     }
   }
+
+  return { finalize, rolldown, outputDirectory: output };
 }
