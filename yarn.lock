@@ -170,7 +170,7 @@ __metadata:
     typescript-native: "npm:typescript@7.1.0-beta"
   peerDependencies:
     "@bedrock-core/builder": ^1.0.0-beta.1
-    "@bedrock-core/server-runtime": ^0.4.0 || ^0.5.0
+    "@bedrock-core/server-runtime": ^0.5.0
   languageName: unknown
   linkType: soft
 

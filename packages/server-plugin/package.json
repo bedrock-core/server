@@ -1,6 +1,6 @@
 {
 	"name": "@bedrock-core/server-plugin",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "Build-time integration for @bedrock-core server features",
 	"type": "module",
 	"exports": {
@@ -34,7 +34,7 @@
 	},
 	"peerDependencies": {
 		"@bedrock-core/builder": "^1.0.0-beta.1",
-		"@bedrock-core/server-runtime": "^0.4.0 || ^0.5.0"
+		"@bedrock-core/server-runtime": "^0.5.0"
 	},
 	"license": "MIT",
 	"repository": "github:bedrock-core/server",

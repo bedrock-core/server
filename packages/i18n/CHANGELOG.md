@@ -1,5 +1,11 @@
 # @bedrock-core/i18n
 
+## 0.4.0
+
+### Minor Changes
+
+- [`c9fb810`](https://github.com/bedrock-core/server/commit/c9fb8101bb865e4a6f3eb10e4d2174cc284e4fa9) Thanks [@drav0011](https://github.com/drav0011)! - Compile resource pack locale modules with `i18n()` from `@bedrock-core/i18n/builder`. Generate language files, typed keys and the translator data used by linked scripts from the same resources.
+
 ## 0.3.0
 
 ### Minor Changes
