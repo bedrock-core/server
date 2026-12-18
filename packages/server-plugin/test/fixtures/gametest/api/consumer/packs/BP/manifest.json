@@ -22,6 +22,5 @@
     { "module_name": "@minecraft/server", "version": "2.10.0" },
     { "module_name": "@minecraft/server-gametest", "version": "1.0.0-beta" },
     { "module_name": "@bedrock-core/api-provider" }
-  ],
-  "optionalDependencies": [{ "module_name": "@bedrock-core/api-optional" }]
+  ]
 }

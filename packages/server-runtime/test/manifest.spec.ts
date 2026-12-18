@@ -13,7 +13,6 @@ const authored = {
     { uuid: 'library', version: '2.0.0', namespace: 'studio_library' },
     { module_name: '@minecraft/server', version: '2.10.0' },
   ],
-  optionalDependencies: [{ uuid: 'extra', version: '3.0.0', namespace: 'studio_extra' }],
   thumbnail: 'textures/studio_addon/thumbnail',
 } satisfies AddonManifest;
 
@@ -27,14 +26,12 @@ describe('addon manifest identity', () => {
     expect(manifest.header.uuid).toBe('pack-uuid');
     expect(manifest.metadata?.authors).toEqual(['First', 'Second']);
     expect(manifest.dependencies?.[1]).toMatchObject({ uuid: 'library', version: '2.0.0', namespace: 'studio_library' });
-    expect(manifest.optionalDependencies?.[0]).toEqual({ uuid: 'extra', version: '3.0.0', namespace: 'studio_extra' });
     expect(manifest).not.toHaveProperty('packName');
     expect(manifest).not.toHaveProperty('icon');
     expect(Object.isFrozen(manifest)).toBe(true);
     expect(Object.isFrozen(manifest.header)).toBe(true);
     expect(Object.isFrozen(manifest.metadata?.authors)).toBe(true);
     expect(Object.isFrozen(manifest.dependencies?.[1])).toBe(true);
-    expect(Object.isFrozen(manifest.optionalDependencies?.[0])).toBe(true);
     expect(Object.isFrozen(authored)).toBe(false);
   });
 
@@ -50,10 +47,13 @@ describe('addon manifest identity', () => {
     expect(() => validateManifest({ namespace: 'addon', packName: 'Display', version: '1.0.0' })).toThrow(/header is required/);
     expect(() => validateManifest({ ...authored, namespace: 'minecraft' })).toThrow(/reserved/);
     expect(() => validateManifest({ ...authored, dependencies: [{ uuid: 'self', version: '1.0.0', namespace: 'studio_addon' }] })).toThrow(/own namespace/);
-    expect(() => validateManifest({ ...authored, optionalDependencies: [{ uuid: 'library', version: '2.0.0', namespace: 'studio_library' }] })).toThrow(/both required and optional/);
-    expect(() => validateManifest({ ...authored, optionalDependencies: ['studio_extra'] })).toThrow(/native dependency objects/);
     expect(() => validateManifest({ ...authored, dependencies: ['studio_library'] })).toThrow(/native dependency objects/);
     expect(() => validateManifest({ ...authored, dependencies: [{ namespace: 'studio_library' }] })).toThrow(/must resolve to a native uuid or module_name/);
+  });
+
+  it('rejects optional packs in either manifest field', () => {
+    expect(() => validateManifest({ ...authored, optionalDependencies: [authored.dependencies[1]] })).toThrow(/Omit optional packs/);
+    expect(() => validateManifest({ ...authored, dependencies: [{ ...authored.dependencies[1], optional: true }] })).toThrow(/Omit optional packs/);
   });
 
   it('requires v3 manifests and string versions for every native version field', () => {
@@ -64,7 +64,6 @@ describe('addon manifest identity', () => {
     expect(() => validateManifest({ ...authored, header: { ...authored.header, pack_optimization_version: [1, 0, 0] } })).toThrow(/header.pack_optimization_version/);
     expect(() => validateManifest({ ...authored, modules: [{ type: 'script', version: [1, 2, 3] }] })).toThrow(/module version/);
     expect(() => validateManifest({ ...authored, dependencies: [{ uuid: 'resource', version: [1, 2, 3] }] })).toThrow(/dependencies version/);
-    expect(() => validateManifest({ ...authored, optionalDependencies: [{ uuid: 'extra', version: [1, 2, 3] }] })).toThrow(/optionalDependencies version/);
   });
 
   it('requires versioned native dependencies at registration', () => {
@@ -74,12 +73,12 @@ describe('addon manifest identity', () => {
     ];
 
     expect(() => validateManifest({ ...authored, dependencies: [references[0]] })).toThrow(/dependencies version/);
-    expect(() => validateManifest({ ...authored, optionalDependencies: [references[1]] })).toThrow(/must resolve to a native uuid or module_name/);
+    expect(() => validateManifest({ ...authored, dependencies: [references[1]] })).toThrow(/must resolve to a native uuid or module_name/);
+    expect(() => validateManifest({ ...authored, dependencies: [{ uuid: 'extra' }] })).toThrow(/dependencies version/);
     expect(() => validateManifest({ ...authored, dependencies: [{ pack: 'library' }] })).toThrow(/dependency.pack is not supported/);
     expect(() => validateManifest({ ...authored, dependencies: [{ module: '@minecraft/server' }] })).toThrow(/use module_name/);
     expect(() => validateManifest({ ...authored, dependencies: [{ uuid: 'library', module_name: '@minecraft/server', version: '1.0.0' }] })).toThrow(/must resolve to a native uuid or module_name/);
     expect(() => validateManifest({ ...authored, dependencies: [{ module_name: '@minecraft/server', version: '2.10.0', namespace: 'studio_library' }] })).toThrow(/require a native pack uuid/);
-    expect(() => validateManifest({ ...authored, optionalDependencies: [{ uuid: 'extra' }] })).toThrow(/optionalDependencies version/);
   });
 
   it('preserves native v3 subpacks and generation metadata', () => {

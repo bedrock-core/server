@@ -29,18 +29,24 @@ function build(config: string, failure?: RegExp): { compilations: readonly { id:
   }
 }
 
-async function linkDependencies(project: string): Promise<string> {
+async function linkRuntime(project: string): Promise<string> {
   const scope = path.join(project, 'node_modules/@bedrock-core');
 
   await mkdir(scope, { recursive: true });
   await symlink(path.join(dependencies, '@minecraft'), path.join(project, 'node_modules/@minecraft'), linkKind);
-  await symlink(path.resolve(path.dirname(cli), '..'), path.join(scope, 'builder'), linkKind);
 
-  for (const name of ['observable', 'server-plugin', 'server-runtime']) {
+  for (const name of ['observable', 'server-runtime']) {
     await symlink(path.join(dependencies, '@bedrock-core', name), path.join(scope, name), linkKind);
   }
 
   return scope;
+}
+
+async function linkBuildTools(project: string): Promise<void> {
+  const scope = path.join(project, 'node_modules/@bedrock-core');
+
+  await symlink(path.resolve(path.dirname(cli), '..'), path.join(scope, 'builder'), linkKind);
+  await symlink(path.join(dependencies, '@bedrock-core/server-plugin'), path.join(scope, 'server-plugin'), linkKind);
 }
 
 async function installedConsumer(root: string, name: string, provider: string): Promise<string> {
@@ -49,11 +55,52 @@ async function installedConsumer(root: string, name: string, provider: string): 
 
   await cp(path.join(fixture, 'consumer'), project, { recursive: true });
   await mkdir(scope, { recursive: true });
-  await linkDependencies(project);
+  await linkRuntime(project);
   await symlink(provider, path.join(scope, 'trading'), linkKind);
 
   return project;
 }
+
+test('builds API and loot with only the combined Server package visible to the addon', async (t) => {
+  const root = await mkdtemp(path.join(tmpdir(), 'bedrock-core-server-'));
+
+  t.after(() => rm(root, { force: true, recursive: true }));
+  const scope = path.join(root, 'node_modules/@bedrock-core');
+  const pack = path.join(root, 'packs/BP');
+  const config = path.join(root, 'config.mts');
+
+  await mkdir(scope, { recursive: true });
+  await symlink(path.resolve(dependencies, '..'), path.join(scope, 'server'), linkKind);
+  await symlink(path.resolve(path.dirname(cli), '..'), path.join(scope, 'builder'), linkKind);
+  await mkdir(path.join(pack, 'scripts'), { recursive: true });
+  await mkdir(path.join(pack, 'loot_tables'));
+  await cp(path.join(fixture, 'provider/packs/BP/manifest.json'), path.join(pack, 'manifest.json'));
+  await writeFile(path.join(root, 'package.json'), JSON.stringify({
+    name: '@fixture/combined', version: '1.0.0', type: 'module',
+    exports: { '.': './packs/BP/api.ts', './manifest.json': './packs/BP/manifest.json' },
+  }));
+  await writeFile(config, `
+    import { defineConfig } from '@bedrock-core/builder';
+    import { server } from '@bedrock-core/server/plugin';
+    defineConfig({ profiles: { default: {
+      packs: { trading: { input: 'packs/BP', output: 'dist/trading' } }, plugins: [server()],
+    } } });
+  `);
+  await writeFile(path.join(pack, 'api.ts'), 'export const trading = { async read(): Promise<number> { return 73; } };');
+  await writeFile(path.join(pack, 'scripts/main.ts'), `
+    import { core, registerModule } from '@bedrock-core/server';
+    import { trading } from '../api';
+    import manifest from '../manifest.json';
+    core.register({ manifest, trading: registerModule(trading) });
+  `);
+  await writeFile(path.join(pack, 'loot_tables/reward.json'), JSON.stringify({
+    id: 'fixture_trading:reward', pools: [{ rolls: 1, entries: [{ type: 'item', name: 'minecraft:emerald', weight: 1 }] }],
+  }));
+
+  build(config);
+  assert.match(await readFile(path.join(root, 'dist/trading/scripts/main.js'), 'utf8'), /fixture_trading:reward/);
+  assert.match(await readFile(path.join(root, 'dist/api/entries/index.js'), 'utf8'), /@bedrock-core\/server-runtime\/api\/client/);
+});
 
 test('build emits the provider and a portable npm client with independently usable types and shared values', async (t) => {
   const root = await mkdtemp(path.join(tmpdir(), 'bedrock-core-server-api-'));
@@ -64,7 +111,8 @@ test('build emits the provider and a portable npm client with independently usab
   const packageFile = path.join(provider, 'package.json');
 
   await cp(path.join(fixture, 'provider'), provider, { recursive: true });
-  await linkDependencies(provider);
+  await linkRuntime(provider);
+  await linkBuildTools(provider);
   const authoredPackage = await readFile(packageFile, 'utf8');
 
   build(config);
@@ -96,7 +144,16 @@ test('build emits the provider and a portable npm client with independently usab
 
   const local = await installedConsumer(root, 'linked-consumer', provider);
 
+  await linkBuildTools(local);
+  const localManifest = path.join(local, 'packs/BP/manifest.json');
+  const authored = JSON.parse(await readFile(localManifest, 'utf8'));
+
+  authored.dependencies = authored.dependencies.filter((entry: { module_name: string }) => entry.module_name !== '@fixture/trading');
+  await writeFile(localManifest, JSON.stringify(authored));
   build(path.join(local, 'config.mts'));
+  const localNative = JSON.parse(await readFile(path.join(local, 'dist/client/manifest.json'), 'utf8'));
+
+  assert.deepEqual(localNative.dependencies, authored.dependencies);
   const localBundle = await readFile(path.join(local, 'dist/client/scripts/main.js'), 'utf8');
 
   assert.match(localBundle, /fixture_trading/);
@@ -106,10 +163,10 @@ test('build emits the provider and a portable npm client with independently usab
 
   await cp(artifact, path.join(portable, 'dist/api'), { recursive: true });
   await cp(packageFile, path.join(portable, 'package.json'));
-  await linkDependencies(portable);
+  await linkRuntime(portable);
   const consumer = await installedConsumer(root, 'package-consumer', portable);
   const options = {
-    strict: true, noEmit: true, skipLibCheck: true,
+    strict: true, noEmit: true,
     module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler,
     types: [],
   };
@@ -117,6 +174,7 @@ test('build emits the provider and a portable npm client with independently usab
   const diagnostics = ts.getPreEmitDiagnostics(ts.createProgram([consumerEntry, path.join(consumer, 'public-types.ts')], options));
 
   assert.deepEqual(diagnostics.map(diagnostic => ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')), []);
+  await linkBuildTools(consumer);
   build(path.join(consumer, 'config.mts'));
   const installed = await readFile(path.join(consumer, 'dist/client/scripts/main.js'), 'utf8');
 
@@ -133,6 +191,24 @@ test('build emits the provider and a portable npm client with independently usab
   const nativeManifest = JSON.parse(await readFile(path.join(consumer, 'dist/client/manifest.json'), 'utf8'));
 
   assert.ok(nativeManifest.dependencies.some((dependency: { uuid?: string }) => dependency.uuid === '8bd57872-79ed-4923-8f18-af3f33a0cb00'));
+
+  const plain = await installedConsumer(root, 'plain-consumer', portable);
+  const plainConfig = path.join(plain, 'config.mts');
+
+  await symlink(path.resolve(path.dirname(cli), '..'), path.join(plain, 'node_modules/@bedrock-core/builder'), linkKind);
+  await writeFile(path.join(plain, 'packs/BP/manifest.json'), JSON.stringify(authored));
+  await writeFile(plainConfig, `
+    import { defineConfig } from '@bedrock-core/builder';
+    defineConfig({ profiles: { default: {
+      packs: { client: { input: 'packs/BP', output: 'dist/client' } },
+    } } });
+  `);
+  build(plainConfig);
+  const plainBundle = await readFile(path.join(plain, 'dist/client/scripts/main.js'), 'utf8');
+
+  assert.match(plainBundle, /fixture_trading/);
+  assert.doesNotMatch(plainBundle, /Trade declined/);
+  assert.deepEqual(JSON.parse(await readFile(path.join(plain, 'dist/client/manifest.json'), 'utf8')).dependencies, authored.dependencies);
 
   const custom = path.join(provider, 'alternate.mts');
   const defaultConfig = await readFile(config, 'utf8');
@@ -171,7 +247,9 @@ test('builds the GameTest API projects against authored and packaged providers',
 
   await cp(path.join(samples, 'api'), root, { recursive: true });
 
-  const scope = await linkDependencies(root);
+  const scope = await linkRuntime(root);
+
+  await linkBuildTools(root);
   const local = {
     'api-provider': path.join(root, 'provider'),
     'api-optional': path.join(root, 'optional'),

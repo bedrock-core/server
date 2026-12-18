@@ -25,17 +25,18 @@
 		".": {
 			"types": "./src/index.ts",
 			"import": "./src/index.ts"
+		},
+		"./plugin": {
+			"types": "./src/plugin.ts",
+			"import": "./src/plugin.ts",
+			"default": "./src/plugin.ts"
 		}
 	},
 	"publishConfig": {
 		"access": "public"
 	},
 	"files": [
-		"src",
-		"README.md",
-		"LICENSE",
-		"!.changeset/**",
-		"!docs/**"
+		"src/**"
 	],
 	"packageManager": "yarn@4.9.3",
 	"workspaces": [
@@ -100,6 +101,7 @@
 		"clean": "node scripts/clean.mjs"
 	},
 	"dependencies": {
+		"@bedrock-core/server-plugin": "workspace:*",
 		"@bedrock-core/server-runtime": "workspace:*"
 	},
 	"peerDependencies": {

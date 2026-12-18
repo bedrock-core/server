@@ -1,9 +1,8 @@
 import path from 'node:path';
-import type { BuildHooks, FinalizeHook, PackInfo, PluginContext, RolldownHook } from '@bedrock-core/builder';
+import type { BuildHooks, FinalizeHook, PluginContext, RolldownHook } from '@bedrock-core/builder';
 import type { ApiModule } from './contracts.ts';
 import { apiImports, hasBindings, projectApis } from './modules.ts';
 import { emitApiPackage } from './package.ts';
-import { record } from './package-resolution.ts';
 import { apiShapeSource, clientSource } from './source.ts';
 
 const runtime = '@bedrock-core/server-runtime/api';
@@ -21,17 +20,6 @@ function providerSource(modules: readonly ApiModule[]): string {
   }
 
   return lines.join('\n');
-}
-
-function dependencies(pack: PackInfo): ReadonlySet<string> {
-  const fields = [pack.manifest.dependencies, pack.manifest.optionalDependencies];
-
-  return new Set(fields.flatMap(field => Array.isArray(field)
-    ? field.flatMap(dependency =>
-        record(dependency) && typeof dependency.uuid === 'string' && typeof dependency.namespace === 'string'
-          ? [dependency.uuid.toLowerCase()]
-          : [])
-    : []));
 }
 
 type ApiHooks = {
@@ -80,72 +68,54 @@ export async function apiHooks(api: PluginContext, outputDirectory: string): Pro
 
   const resolveApi = apiImports(api);
 
-  for (const pack of api.selectedPacks) {
-    const required = dependencies(pack);
+  for (const target of ['runtime', 'build-time'] as const) {
+    const clients = new Map<string, ApiModule>();
 
-    if (!required.size) {
-      continue;
-    }
+    rolldown.push({
+      filter: { target },
+      plugin: {
+        name: 'bedrock-core:server-api',
+        async resolveId(source) {
+          if (source.startsWith('.') || source.startsWith('#') || source.includes(':') || path.isAbsolute(source)
+            || source.startsWith('@minecraft/')) {
+            return null;
+          }
 
-    const when = (candidate: PackInfo): boolean => candidate.id === pack.id;
+          if (source.startsWith('@bedrock-core/server-runtime/') || source === '@bedrock-core/server-runtime') { return null; }
 
-    for (const target of ['runtime', 'build-time'] as const) {
-      const clients = new Map<string, ApiModule>();
+          if (typeof projectName === 'string' && (source === projectName || source.startsWith(projectName + '/'))) {
+            return null;
+          }
 
-      rolldown.push({
-        filter: { target }, when,
-        plugin: {
-          name: 'bedrock-core:server-api',
-          async resolveId(source, importer) {
-            if (source.startsWith('.') || source.startsWith('#') || source.includes(':') || path.isAbsolute(source)
-              || source.startsWith('@minecraft/')) {
-              return null;
-            }
+          const dependency = await resolveApi(source);
 
-            if (source.startsWith('@bedrock-core/server-runtime/') || source === '@bedrock-core/server-runtime') {
-              const from = path.join(api.root, 'package.json');
+          if (!dependency) {
+            return null;
+          }
 
-              return importer === from ? null : await this.resolve(source, from, { skipSelf: true });
-            }
+          const entry = dependency.load(target === 'build-time');
 
-            if (typeof projectName === 'string' && (source === projectName || source.startsWith(projectName + '/'))) {
-              return null;
-            }
+          if (typeof entry === 'string') {
+            return entry;
+          }
 
-            const dependency = await resolveApi(source);
+          if (!Object.keys(entry.shape.members).length) {
+            this.error('Public API ' + source + ' has no executable bindings. Use an import type.');
+          }
 
-            if (!dependency) {
-              return null;
-            }
+          const id = importPrefix + source;
 
-            if (!required.has(dependency.owner.uuid.toLowerCase())) {
-              this.error(`Public API ${source} belongs to another pack. Declare its owner in the dependencies of ${pack.id}.`);
-            }
+          clients.set(id, entry);
 
-            const entry = dependency.load(target === 'build-time');
-
-            if (typeof entry === 'string') {
-              return entry;
-            }
-
-            if (!Object.keys(entry.shape.members).length) {
-              this.error('Public API ' + source + ' has no executable bindings. Use an import type.');
-            }
-
-            const id = importPrefix + source;
-
-            clients.set(id, entry);
-
-            return id;
-          },
-          load(id) {
-            const module = clients.get(id);
-
-            return module ? { code: clientSource(module, file => file), moduleType: 'js' } : null;
-          },
+          return id;
         },
-      });
-    }
+        load(id) {
+          const module = clients.get(id);
+
+          return module ? { code: clientSource(module, file => file), moduleType: 'js' } : null;
+        },
+      },
+    });
   }
 
   return { finalize, rolldown, outputDirectory: output };

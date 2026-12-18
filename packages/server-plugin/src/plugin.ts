@@ -89,7 +89,15 @@ export function server({ apiOutDir = 'dist/api' }: ServerPluginOptions = {}): Bu
           },
         };
 
-        return { ...hooks, transform };
+        const resolveId: BuildHooks['resolveId'] = {
+          async handler(source) {
+            if (source !== '@bedrock-core/server-runtime' && !source.startsWith('@bedrock-core/server-runtime/')) { return null; }
+
+            return await this.resolve(source, runtime.issuer, { skipSelf: true });
+          },
+        };
+
+        return { ...hooks, resolveId, transform };
       }
 
       return hooks;

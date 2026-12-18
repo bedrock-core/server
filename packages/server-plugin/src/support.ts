@@ -1,7 +1,7 @@
 import { readFile, realpath } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { PluginContext } from '@bedrock-core/builder';
 
 const lootEntry = '@bedrock-core/server-runtime/loot';
@@ -21,6 +21,7 @@ export type LootSupport = { [Key in keyof Rules]: Record<string, Rules[Key][keyo
   & { hasNativeComponent?: (kind: string, id: string) => boolean };
 
 interface LootRuntime {
+  issuer: string;
   root: string;
   entry: string;
   contract: LootContract;
@@ -28,7 +29,14 @@ interface LootRuntime {
 }
 
 export async function resolveLootRuntime(api: PluginContext): Promise<LootRuntime | undefined> {
-  const require = createRequire(join(api.root, 'package.json'));
+  // The combined Server package can supply the runtime next to the plugin in a nested install.
+  const project = join(api.root, 'package.json');
+
+  return await resolveFrom(api, project) ?? await resolveFrom(api, fileURLToPath(import.meta.url));
+}
+
+async function resolveFrom(api: PluginContext, issuer: string): Promise<LootRuntime | undefined> {
+  const require = createRequire(issuer);
   let entry: string;
   let contractFile: string;
 
@@ -46,7 +54,7 @@ export async function resolveLootRuntime(api: PluginContext): Promise<LootRuntim
   // Load the installed runtime's Node-safe contract through its package export.
   const contract: LootContract = await import(pathToFileURL(contractFile).href);
 
-  return { root: dirname(entry), entry, contract, contractSource };
+  return { issuer, root: dirname(entry), entry, contract, contractSource };
 }
 
 export async function loadLootSupport(api: PluginContext, runtime: LootRuntime): Promise<{ specification: LootSupport; fingerprint: unknown }> {

@@ -35,9 +35,7 @@ export interface AddonManifest {
     readonly version?: string;
     /** Minecraft scripting API or installed addon package; Builder resolves its native requirement. */
     readonly module_name?: string;
-    readonly optional?: boolean;
   }[];
-  readonly optionalDependencies?: AddonManifest['dependencies'];
   readonly metadata?: {
     readonly authors?: readonly string[];
     readonly license?: string;
@@ -87,18 +85,22 @@ function strings(value: unknown, field: string): string[] {
   return [...value];
 }
 
-function dependencies(value: unknown, field: string): AddonManifest['dependencies'] {
+function dependencies(value: unknown): AddonManifest['dependencies'] {
   if (value === undefined) {
     return undefined;
   }
 
   if (!Array.isArray(value)) {
-    throw new Error(`${field} must contain native dependency objects`);
+    throw new Error('dependencies must contain native dependency objects');
   }
 
   return Object.freeze(value.map((dependency: unknown) => {
     if (!record(dependency)) {
-      throw new Error(`${field} must contain native dependency objects`);
+      throw new Error('dependencies must contain native dependency objects');
+    }
+
+    if ('optional' in dependency) {
+      throw new Error('dependency.optional is not supported. Omit optional packs from the manifest');
     }
 
     if ('pack' in dependency) {
@@ -114,7 +116,7 @@ function dependencies(value: unknown, field: string): AddonManifest['dependencie
     const moduleName = dependency.module_name === undefined ? undefined : requireString(dependency.module_name, 'dependency module_name');
 
     if ((uuid === undefined) === (moduleName === undefined)) {
-      throw new Error(`${field} must resolve to a native uuid or module_name`);
+      throw new Error('dependencies must resolve to a native uuid or module_name');
     }
 
     if (namespace !== undefined && uuid === undefined) {
@@ -126,7 +128,7 @@ function dependencies(value: unknown, field: string): AddonManifest['dependencie
       ...(namespace === undefined ? {} : { namespace }),
       ...(uuid === undefined ? {} : { uuid }),
       ...(moduleName === undefined ? {} : { module_name: moduleName }),
-      version: requireString(dependency.version, `${field} version`),
+      version: requireString(dependency.version, 'dependencies version'),
     });
   }));
 }
@@ -173,17 +175,14 @@ export function validateManifest(input: unknown): AddonManifest {
 
   const metadata = record(input.metadata) ? input.metadata : undefined;
   const authors = metadata?.authors === undefined ? undefined : strings(metadata.authors, 'metadata.authors');
-  const required = dependencies(input.dependencies, 'dependencies');
-  const optional = dependencies(input.optionalDependencies, 'optionalDependencies');
-  const requiredIds = required?.flatMap(dependency => dependency.namespace === undefined ? [] : [dependency.namespace]) ?? [];
-  const optionalIds = optional?.flatMap(dependency => dependency.namespace === undefined ? [] : [dependency.namespace]) ?? [];
+  const required = dependencies(input.dependencies);
 
-  if (requiredIds.includes(namespace) || optionalIds.includes(namespace)) {
-    throw new Error('an addon cannot depend on its own namespace');
+  if ('optionalDependencies' in input) {
+    throw new Error('optionalDependencies is not supported. Omit optional packs from the manifest');
   }
 
-  if (requiredIds.some(id => optionalIds.includes(id))) {
-    throw new Error('an addon dependency cannot be both required and optional');
+  if (required?.some(dependency => dependency.namespace === namespace)) {
+    throw new Error('an addon cannot depend on its own namespace');
   }
 
   const modules = input.modules.map((module: unknown) => {
@@ -208,7 +207,6 @@ export function validateManifest(input: unknown): AddonManifest {
     modules,
     ...(metadata === undefined ? {} : { metadata: Object.freeze({ ...metadata, ...(authors === undefined ? {} : { authors: Object.freeze(authors) }) }) }),
     ...(required === undefined ? {} : { dependencies: required }),
-    ...(optional === undefined ? {} : { optionalDependencies: optional }),
     ...(input.thumbnail === undefined ? {} : { thumbnail: requireString(input.thumbnail, 'thumbnail') }),
   };
 

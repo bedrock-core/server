@@ -138,7 +138,6 @@ export function hasBindings(shape: ApiShape): boolean {
 }
 
 export interface ApiImport {
-  owner: { namespace: string; uuid: string };
   load(buildTime: boolean): ApiModule | string;
 }
 
@@ -190,7 +189,6 @@ export function apiImports(api: PluginContext): (name: string) => Promise<ApiImp
     let checked: ApiModule | undefined;
 
     return {
-      owner: { namespace: manifest.namespace, uuid: header.uuid },
       load(buildTime): ApiModule | string {
         if (published) {
           const entry = exportedTarget(pkg, subpath, false, buildTime ? ['bedrock-core-build'] : []);

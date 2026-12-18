@@ -301,17 +301,17 @@ describe('public package peers over the Runtime transport', () => {
     const dependency = { namespace: 'loot_fixture', uuid: '709c17ee-648d-41d6-8836-1f4373c50511', version: '1.0.0' };
 
     const consumer = (namespace: string, required: boolean): LootService => {
-      const manifestData = { ...manifest(namespace), [required ? 'dependencies' : 'optionalDependencies']: [dependency] };
+      const manifestData = { ...manifest(namespace), dependencies: required ? [dependency] : [] };
       const table = { id: namespace + ':reward', pools: [{ conditions: [gate], entries: [] }] };
 
       return runtime().register({ manifest: manifestData, loot: registerLoot({ local: { tables: [table] } }) }).loot;
     };
 
     const allowed = consumer('loot_allowed', true);
-    const optional = consumer('loot_optional', false);
+    const undeclared = consumer('loot_undeclared', false);
 
     await ticks();
-    await expect(optional.rollAsync('loot_optional:reward')).rejects.toThrow('requires \'loot_fixture\'');
+    await expect(undeclared.rollAsync('loot_undeclared:reward')).rejects.toThrow('requires \'loot_fixture\'');
     expect(() => allowed.roll('loot_allowed:reward')).toThrow('rollAsync');
     expect(ready).not.toHaveBeenCalled();
     const rolled = allowed.rollAsync('loot_allowed:reward');
@@ -871,7 +871,6 @@ describe('public package peers over the Runtime transport', () => {
       header: { name: 'pack.name', description: 'manifest '.repeat(900), version: '4.2.3', uuid: 'owning-pack' },
       metadata: { authors: ['First', 'Second'], license: 'MIT', url: 'https://example.com', generated_with: { builder: ['1.0.0'] } },
       dependencies: [{ module_name: '@minecraft/server', version: '2.10.0' }, { namespace: 'consumer', uuid: 'consumer-pack', version: '1.0.0' }],
-      optionalDependencies: [{ namespace: 'extra', uuid: 'extra-pack', version: '2.0.0' }],
       capabilities: ['pbr'],
       subpacks: [{ folder_name: 'detail', name: 'Detail', memory_performance_tier: 1 }],
       thumbnail: 'textures/owner/thumbnail',
