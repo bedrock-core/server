@@ -1,5 +1,11 @@
 # @bedrock-core/sync
 
+## 2.1.1
+
+### Patch Changes
+
+- [`c9fb810`](https://github.com/bedrock-core/server/commit/c9fb8101bb865e4a6f3eb10e4d2174cc284e4fa9) Thanks [@drav0011](https://github.com/drav0011)! - Keep read-only snapshot identity and cycles intact while allowing unused collections, dates and binary views to be collected in QuickJS.
+
 ## 2.1.0
 
 ### Minor Changes

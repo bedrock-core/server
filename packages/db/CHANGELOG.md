@@ -1,5 +1,11 @@
 # @bedrock-core/db
 
+## 0.3.0
+
+### Minor Changes
+
+- [`c9fb810`](https://github.com/bedrock-core/server/commit/c9fb8101bb865e4a6f3eb10e4d2174cc284e4fa9) Thanks [@drav0011](https://github.com/drav0011)! - Scope documents and indexes by database namespace. Each collection has one live owner per world and namespace. Flush pending writes on shutdown, release ownership on `stop()` and verify quarantine copies before clearing damaged data.
+
 ## 0.2.0
 
 ### Minor Changes
