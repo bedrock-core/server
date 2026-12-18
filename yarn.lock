@@ -47,16 +47,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@bedrock-core/bds-runner@npm:0.3.1":
-  version: 0.3.1
-  resolution: "@bedrock-core/bds-runner@npm:0.3.1"
+"@bedrock-core/bds-runner@npm:1.0.1":
+  version: 1.0.1
+  resolution: "@bedrock-core/bds-runner@npm:1.0.1"
   dependencies:
-    jiti: "npm:^2.7.0"
     prismarine-nbt: "npm:^2.7.0"
     yauzl: "npm:^3.2.0"
   bin:
     bc-bds: bin/bc-bds.mjs
-  checksum: 10c0/25d7cb5ad5ee4098c6ad58453db32089516d4965f52fa9a52b6bb0b7e824e0f24833418346ed23c2b6675a5787ca6ff100cfd420d444ac69996e35cad2ba8ca1
+  checksum: 10c0/6c3b0cd21c942e95153e3607a7ae06a39a6fd9acf8fdf81c21b6983e74bfa9dc19490c1e0478dd5d5aa4dc9309ae3cd118882e7ae7b21ffcfe4c7ed5e6db24a1
   languageName: node
   linkType: hard
 
@@ -72,7 +71,7 @@ __metadata:
   resolution: "@bedrock-core/builder-generator@npm:1.0.0-beta.1"
   peerDependencies:
     "@bedrock-core/builder": ^1.0.0-beta.1
-  checksum: 10c0/fa097c86d84479f4cbf2c137bdb8fe05e433df3d06a84de2e959e48a2b7f09fde95eb1f8f3bf828c3420ed6debffb91c47d3bd146bee073d93fca0ce80053d1e
+  checksum: 10c0/f5ecd535a8db094d963ee9317adfa0ce4ef61a8473b77af1db8b3b00f0aaacfb89717bcbb7d61bf9600df2d147b36eef4c819b692f1d3db741eff352727a29c5
   languageName: node
   linkType: hard
 
@@ -83,7 +82,7 @@ __metadata:
     rolldown: "npm:1.4.0"
   bin:
     bc-builder: dist/src/cli.js
-  checksum: 10c0/75949ba695aeba680c3a75e3d137a82d3c3a9e2a41fb72fa3db8fdce3cf73b4d70efebdedefa46ed36748ca139a1f789b13e5380ee2020093dbd0eeba4195b50
+  checksum: 10c0/f6a92b063fa3bd418682415035bd622ada3b04fdece398320a60f39e29f4f5bd673e257e55dc9549c9651712499b02435152e5a71dab01b472a266073e6a79c5
   languageName: node
   linkType: hard
 
@@ -228,7 +227,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@bedrock-core/server@workspace:."
   dependencies:
-    "@bedrock-core/bds-runner": "npm:0.3.1"
+    "@bedrock-core/bds-runner": "npm:1.0.1"
     "@bedrock-core/builder": "npm:1.0.0-beta.1"
     "@bedrock-core/server-plugin": "workspace:*"
     "@bedrock-core/server-runtime": "workspace:*"

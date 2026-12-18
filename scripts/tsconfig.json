@@ -7,6 +7,7 @@
   "include": [
     "**/*.ts",
     "../packages/*/*.config.ts",
+    "../packages/sync/bench/**/*.ts",
     "../packages/test-fixtures/config.mts",
     "../packages/test-fixtures/packs/**/loot_tables/**/*.ts"
   ],

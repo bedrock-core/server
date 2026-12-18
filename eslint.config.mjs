@@ -139,7 +139,13 @@ export default defineConfig([
     },
   },
   {
-    files: ['packages/*/*.config.ts', 'packages/test-fixtures/packs/**/loot_tables/**/*.ts'],
+    files: ['packages/db/examples/**/*.ts'],
+    languageOptions: {
+      parserOptions: { projectService: false, project: './packages/db/tsconfig.typecheck.json' },
+    },
+  },
+  {
+    files: ['packages/*/*.config.ts', 'packages/sync/bench/**/*.ts', 'packages/test-fixtures/packs/**/loot_tables/**/*.ts'],
     languageOptions: {
       parserOptions: { projectService: false, project: './scripts/tsconfig.json' },
     },
