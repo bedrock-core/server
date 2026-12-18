@@ -26,6 +26,7 @@
 	},
 	"devDependencies": {
 		"@bedrock-core/builder": "1.0.0-beta.1",
+		"@bedrock-core/builder-generator": "1.0.0-beta.1",
 		"@bedrock-core/server-runtime": "workspace:^",
 		"@types/node": "25.9.9",
 		"eslint": "*",

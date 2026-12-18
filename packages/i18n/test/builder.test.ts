@@ -4,7 +4,7 @@ import { access, cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/pro
 import { dirname, join, relative } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { build } from '../../../../builder/src/build.ts';
+import { build } from '@bedrock-core/builder/testing';
 import { compileI18n, parseLang } from '../src/builder/index.ts';
 import { run, setup } from './fixtures.ts';
 

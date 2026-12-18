@@ -6,10 +6,10 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import ts from 'typescript';
+import { cli } from '@bedrock-core/builder/testing';
 
 const fixture = fileURLToPath(new URL('./fixtures/api/', import.meta.url));
 const dependencies = fileURLToPath(new URL('../../../node_modules/', import.meta.url));
-const cli = fileURLToPath(new URL('./cli.ts', import.meta.resolve('@bedrock-core/builder')));
 const linkKind = process.platform === 'win32' ? 'junction' : 'dir';
 
 function build(config: string, failure?: RegExp): { compilations: readonly { id: string; status: string }[] } {
@@ -45,7 +45,7 @@ async function linkRuntime(project: string): Promise<string> {
 async function linkBuildTools(project: string): Promise<void> {
   const scope = path.join(project, 'node_modules/@bedrock-core');
 
-  await symlink(path.resolve(path.dirname(cli), '..'), path.join(scope, 'builder'), linkKind);
+  await symlink(path.join(dependencies, '@bedrock-core/builder'), path.join(scope, 'builder'), linkKind);
   await symlink(path.join(dependencies, '@bedrock-core/server-plugin'), path.join(scope, 'server-plugin'), linkKind);
 }
 
@@ -71,7 +71,7 @@ test('builds API and loot with only the combined Server package visible to the a
 
   await mkdir(scope, { recursive: true });
   await symlink(path.resolve(dependencies, '..'), path.join(scope, 'server'), linkKind);
-  await symlink(path.resolve(path.dirname(cli), '..'), path.join(scope, 'builder'), linkKind);
+  await symlink(path.join(dependencies, '@bedrock-core/builder'), path.join(scope, 'builder'), linkKind);
   await mkdir(path.join(pack, 'scripts'), { recursive: true });
   await mkdir(path.join(pack, 'loot_tables'));
   await cp(path.join(fixture, 'provider/packs/BP/manifest.json'), path.join(pack, 'manifest.json'));
@@ -195,7 +195,7 @@ test('build emits the provider and a portable npm client with independently usab
   const plain = await installedConsumer(root, 'plain-consumer', portable);
   const plainConfig = path.join(plain, 'config.mts');
 
-  await symlink(path.resolve(path.dirname(cli), '..'), path.join(plain, 'node_modules/@bedrock-core/builder'), linkKind);
+  await symlink(path.join(dependencies, '@bedrock-core/builder'), path.join(plain, 'node_modules/@bedrock-core/builder'), linkKind);
   await writeFile(path.join(plain, 'packs/BP/manifest.json'), JSON.stringify(authored));
   await writeFile(plainConfig, `
     import { defineConfig } from '@bedrock-core/builder';

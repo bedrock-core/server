@@ -50,10 +50,11 @@
 		"packages/test-fixtures"
 	],
 	"resolutions": {
-		"@bedrock-core/builder": "portal:../builder",
-		"@bedrock-core/builder-generator": "link:../builder/packages/generator",
-		"@bedrock-core/bds-runner": "portal:../bds-runner",
-		"@bedrock-core/bedrock-types": "link:../builder/packages/bedrock-types",
+		"@bedrock-core/builder": "1.0.0-beta.1",
+		"@bedrock-core/builder-generator": "1.0.0-beta.1",
+		"@bedrock-core/bds-runner": "0.3.1",
+		"@bedrock-core/bedrock-types": "26.50.5",
+		"@minecraft/common": "1.2.0",
 		"@minecraft/server": "2.10.0",
 		"@minecraft/server-gametest": "1.0.0-beta.1.26.50-stable",
 		"@minecraft/server-ui": "2.2.0",
@@ -105,8 +106,14 @@
 		"@bedrock-core/server-runtime": "workspace:*"
 	},
 	"peerDependencies": {
+		"@bedrock-core/builder": "^1.0.0-beta.1",
 		"@minecraft/server": ">=2.9.0 || >=2.10.0-0",
-		"@minecraft/vanilla-data": "1.26.50 || 1.26.60 || 1.26.70-preview.26"
+		"@minecraft/vanilla-data": "1.26.50 || 1.26.60 || 1.26.70 || 1.26.70-preview.26"
+	},
+	"peerDependenciesMeta": {
+		"@bedrock-core/builder": {
+			"optional": true
+		}
 	},
 	"devDependencies": {
 		"@bedrock-core/bds-runner": "0.3.1",
@@ -115,6 +122,7 @@
 		"@changesets/cli": "3.0.3",
 		"@eslint/js": "*",
 		"@eslint/json": "*",
+		"@minecraft/common": "*",
 		"@minecraft/server": "*",
 		"@minecraft/server-ui": "*",
 		"@minecraft/vanilla-data": "*",
