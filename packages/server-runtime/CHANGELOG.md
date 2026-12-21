@@ -1,5 +1,11 @@
 # @bedrock-core/server-runtime
 
+## 0.6.0
+
+### Minor Changes
+
+- [#19](https://github.com/bedrock-core/server/pull/19) [`e9c3850`](https://github.com/bedrock-core/server/commit/e9c3850a47873b87a7908b47f991b55aca86b704) Thanks [@drav0011](https://github.com/drav0011)! - Support native loot table paths in scripted loot entries. Resolve pools from the active Bedrock loot table registry and evaluate supported conditions and functions with the original event context, including player kills, tool filters and Looting. Nested table references use the same context and the compiled rolls are cached. Unsupported reflected loot nodes report an error. Publish contextual table references as compatible owned table IDs and advertise a newer shared loot worker so mixed runtime versions elect the implementation that supports them.
+
 ## 0.5.0
 
 ### Minor Changes
