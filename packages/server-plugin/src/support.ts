@@ -18,7 +18,7 @@ type LootContract = typeof import('@bedrock-core/server-runtime/loot/contract');
 type Rules = LootContract['lootSupport'];
 export type LootSupport = { [Key in keyof Rules]: Record<string, Rules[Key][keyof Rules[Key]]> }
   & Pick<LootContract, 'lootId' | 'lootMarker' | 'lootModifierTargets' | 'someLootNode'>
-  & { hasNativeComponent?: (kind: string, id: string) => boolean };
+  & { nativeLootTablePath?: LootContract['nativeLootTablePath']; hasNativeComponent?: (kind: string, id: string) => boolean };
 
 interface LootRuntime {
   issuer: string;
@@ -58,8 +58,8 @@ async function resolveFrom(api: PluginContext, issuer: string): Promise<LootRunt
 }
 
 export async function loadLootSupport(api: PluginContext, runtime: LootRuntime): Promise<{ specification: LootSupport; fingerprint: unknown }> {
-  const { lootSupport, lootId, lootMarker, lootModifierTargets, someLootNode } = runtime.contract;
-  const specification: LootSupport = { ...lootSupport, lootId, lootMarker, lootModifierTargets, someLootNode };
+  const { lootSupport, lootId, lootMarker, lootModifierTargets, someLootNode, nativeLootTablePath } = runtime.contract;
+  const specification: LootSupport = { ...lootSupport, lootId, lootMarker, lootModifierTargets, someLootNode, nativeLootTablePath };
   const require = createRequire(runtime.entry);
   let declaration: string | undefined;
 

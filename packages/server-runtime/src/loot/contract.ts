@@ -32,9 +32,19 @@ export type NativeLootPlan = LootRecord & {
   includes?: string[];
   toolPath?: string;
   toolError?: string;
+  contextual?: true;
 };
 
 export const lootId = (value: unknown): value is string => typeof value === 'string' && /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(value);
+
+/** Resolve a canonical behavior-pack loot table path to its registry key. */
+export function nativeLootTablePath(value: unknown): string | undefined {
+  if (typeof value !== 'string' || !/^loot_tables\/[\w./-]+\.json$/.test(value)) { return undefined; }
+
+  const path = value.slice('loot_tables/'.length, -'.json'.length);
+
+  return path.split('/').every(part => part && part !== '.' && part !== '..') ? path : undefined;
+}
 
 /** Visit executable loot nodes without interpreting an addon's handler payload as nested loot. */
 export function someLootNode(value: unknown, test: (node: LootRecord) => boolean): boolean {
@@ -56,4 +66,38 @@ export function someLootNode(value: unknown, test: (node: LootRecord) => boolean
   }
 
   return ['pools', 'entries', 'children', 'steps', 'entryConditions', 'conditions', 'functions', 'modify_drops'].some(field => someLootNode(value[field], test));
+}
+
+/** Publish native paths as owned table IDs so older loot providers can read the same registry. */
+export function publishNativeLootReferences(value: PublishedLoot, owner: string): PublishedLoot {
+  const pathOf = (node: LootRecord): string | undefined => node.type === 'loot_table' || node.type === 'minecraft:loot_table'
+    ? nativeLootTablePath(node.name)
+    : undefined;
+
+  if (!someLootNode(Object.values(value), node => pathOf(node) !== undefined)) { return value; }
+
+  const publication: PublishedLoot = JSON.parse(JSON.stringify(value));
+  const ids = new Set(publication.tables?.map(table => table.id));
+  const references = new Map<string, NativeLootPlan>();
+
+  someLootNode(Object.values(publication), (node) => {
+    const path = pathOf(node);
+
+    if (!path) { return false; }
+
+    const id = `${owner}:__native/${Array.from(path, character => character.charCodeAt(0).toString(16).padStart(2, '0')).join('')}`;
+
+    if (!references.has(id)) {
+      if (ids.has(id)) { throw new TypeError(`native loot reference conflicts with table '${id}'`); }
+
+      references.set(id, { id, path, steps: [], contextual: true });
+    }
+
+    node.name = id;
+
+    return false;
+  });
+  publication.tables = [...(publication.tables ?? []), ...references.values()];
+
+  return publication;
 }

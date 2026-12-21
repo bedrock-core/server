@@ -242,8 +242,8 @@ export function scriptEntries(entries: Node[], owner: string, label: string, fra
       return { ...entry, type, children: scriptEntries(nodes(entry.children), owner, label, fragments, support, scriptedFunction) };
     }
 
-    if (entry.pools || (type === 'loot_table' && !namedRef(entry))) {
-      throw new Error(`${label}: reference a named table from a scripted pool.`);
+    if (entry.pools || (type === 'loot_table' && !namedRef(entry) && !support.nativeLootTablePath?.(entry.name))) {
+      throw new Error(`${label}: reference a named table or a supported native loot_tables/*.json path from a scripted pool.`);
     }
 
     if (entry.quality !== undefined) {

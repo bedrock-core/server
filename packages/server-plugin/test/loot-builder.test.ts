@@ -143,3 +143,27 @@ test('rejects extended loot in data-only packs and preserves the published snaps
   assert.match(failed.stderr, /outpost.*extended loot requires a scripted pack/);
   assert.equal(await readFile(published, 'utf8'), previous);
 });
+
+test('publishes native loot table paths inside scripted modifier entries', async (t) => {
+  const root = await setup(t, 'server-loot');
+  const modifier = join(root, 'packs/Ranger/loot_tables/modifiers/native_reference.json');
+  const path = 'loot_tables/entities/phantom.json';
+  const document = { id: 'ranger:native_reference', target: { source: 'entity_death', entity: 'minecraft:bat' },
+    pools: [{ entries: [{ type: 'loot_table', name: path }] }] };
+
+  await writeFile(modifier, JSON.stringify(document));
+  const result = run(root, 'build');
+
+  assert.equal(result.status, 0, result.stderr);
+  const script = await readFile(join(root, 'dist/ranger/scripts/main.js'), 'utf8');
+
+  assert.match(script, /loot_tables\/entities\/phantom\.json/);
+  await assert.rejects(readFile(join(root, 'dist/ranger', path)), { code: 'ENOENT' });
+
+  document.pools[0].entries[0].name = 'loot_tables/../phantom.json';
+  await writeFile(modifier, JSON.stringify(document));
+  const invalid = run(root, 'build');
+
+  assert.notEqual(invalid.status, 0);
+  assert.match(invalid.stderr, /reference a named table or a supported native loot_tables/);
+});

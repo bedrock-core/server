@@ -1,0 +1,19 @@
+{
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "loot_table",
+          "name": "loot_tables/entities/phantom.json"
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "match_tool",
+          "item": "minecraft:diamond_sword"
+        }
+      ]
+    }
+  ]
+}

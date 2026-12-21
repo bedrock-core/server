@@ -14,6 +14,7 @@
   "compositeEntries": { "core:alternatives": true, "core:group": true },
   "functions": {
     "set_count": { "count": true },
+    "looting_enchant": { "count": true },
     "set_name": { "name": true },
     "set_lore": { "lore": true }
   },
