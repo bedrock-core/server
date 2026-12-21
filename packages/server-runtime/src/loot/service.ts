@@ -9,6 +9,7 @@ import { routeHandlers } from './handlers';
 import { scoreReader } from './scores';
 import { componentReader } from './components';
 import { RuleIndex } from './rule-index';
+import { publishNativeLootReferences } from './contract';
 
 const registry = { id: 'core:loot', contract: 1, accepts: isLootData };
 const deathWindow = 60; // in ticks
@@ -50,7 +51,7 @@ function owned(value: unknown, namespace: string): PublishedLoot {
     }
   }
 
-  return value;
+  return publishNativeLootReferences(value, namespace);
 }
 
 type EntitySnapshot = Pick<LootContext, 'isBaby' | 'entityComponents'>;
@@ -209,7 +210,7 @@ export function installLoot(serialized?: string): Declaration<InstalledLoot> {
     });
     lifetime.defer(observeLoot({ owner, hasSteps: () => hasSteps, finish: (item, key, context) => localRoll.finish(item, key, context), report }));
     const capability = runtime.capabilities.define({
-      id: 'core:loot', contract: 1, profile: 'loot-events-v2', implementation: '2.8.0',
+      id: 'core:loot', contract: 1, profile: 'loot-events-v2', implementation: '2.9.0',
       limits: { maxUnits: 1 },
       accept: { command: empty, checkpoint: empty, snapshot: empty, result: empty },
       worker(context) {

@@ -25,6 +25,7 @@ import './loot';
 import './loot-alternatives';
 import './loot-components';
 import './loot-mob';
+import './loot-native-reference';
 import './loot-replacement';
 import './sync';
 

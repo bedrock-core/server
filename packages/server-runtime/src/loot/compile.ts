@@ -1,6 +1,7 @@
 import { ItemStack, ItemTypes, TicksPerDay, world, type Entity } from '@minecraft/server';
 import { hasOwnKey } from '../guards';
-import { lootMarker, lootModifierTargets } from './contract';
+import { lootMarker, lootModifierTargets, nativeLootTablePath } from './contract';
+import { readNativeLootPools } from './native-table';
 import { fields, lootId, lootKinds, record, type LootContext, type LootKind, type LootModifier, type LootRecord, type PublishedLoot } from './data';
 import { matchItem, matchTool, toolLevel } from './tool';
 import { bonusFormula, integer, integerBounds, maxLootCount, probability } from './numbers';
@@ -133,6 +134,28 @@ const nativeFunctions: Record<keyof typeof support.functions, (node: LootRecord)
 
     return (stack) => { stack.amount = Math.min(maxLootCount, (add ? stack.amount : 0) + count()); stack.changed = true; };
   },
+  looting_enchant(node): Transform {
+    const count = typeof node.count === 'number' ? { min: node.count, max: node.count } : record(node.count);
+    const { min, max } = count;
+    const level = toolLevel('minecraft:looting');
+
+    fields(count, ['min', 'max']);
+
+    if (typeof min !== 'number' || typeof max !== 'number' || !Number.isFinite(min) || !Number.isFinite(max) || min < 0 || max < min) {
+      return invalid('looting_enchant count must be a nonnegative finite range');
+    }
+
+    return (stack, context) => {
+      const looting = level(context.tool);
+
+      if (looting === 0) { return; }
+
+      const bonus = Math.round((min + Math.random() * (max - min)) * looting);
+      const amount = Math.min(maxLootCount, stack.amount + bonus);
+
+      if (amount !== stack.amount) { stack.amount = amount; stack.changed = true; }
+    };
+  },
   set_name(node): Transform {
     const name = string(node.name);
 
@@ -167,6 +190,7 @@ export function compileLoot(data: readonly PublishedLoot[], extensions: LootExte
   const itemPredicates = new Map<string, Condition>();
   const modifiers = new Map<string, Transform>();
   const tables = new Map<string, Roll>();
+  const nativeTables = new Map<string, Roll>();
   const visiting = new Set<string>();
   const ancestors = new WeakMap<LootContext, Set<string>>();
   let author = '';
@@ -218,6 +242,8 @@ export function compileLoot(data: readonly PublishedLoot[], extensions: LootExte
     return reference('tables', id, tables, (definition) => {
       if (typeof definition.path !== 'string') { return pools(requiredList(definition.pools)); }
 
+      if (definition.contextual === true) { return nativeTable(definition.path); }
+
       const nativePath = definition.path;
 
       return (context) => {
@@ -248,6 +274,31 @@ export function compileLoot(data: readonly PublishedLoot[], extensions: LootExte
         }), () => output);
       };
     });
+  }
+
+  function nativeTable(path: string): Roll {
+    return (context) => {
+      const lineage = ancestors.get(context);
+
+      if (lineage?.has(path)) { return invalid(`cyclic native loot reference ${path}`); }
+
+      let compiled = nativeTables.get(path);
+
+      if (!compiled) {
+        const native = world.getLootTableManager().getLootTable(path);
+
+        if (!native) { return invalid(`missing native loot table '${path}'`); }
+
+        compiled = pools(readNativeLootPools(native));
+        nativeTables.set(path, compiled);
+      }
+
+      const nested = forkContext(context);
+
+      ancestors.set(nested, new Set([...(lineage ?? []), path]));
+
+      return compiled(nested);
+    };
   }
 
   function condition(value: unknown, onItem: boolean): Condition {
@@ -506,11 +557,21 @@ export function compileLoot(data: readonly PublishedLoot[], extensions: LootExte
       });
     }
 
-    fields(data, ['type', 'name', 'weight', 'conditions', 'functions']);
+    fields(data, type === 'loot_table' ? ['type', 'name', 'pools', 'weight', 'conditions', 'functions'] : ['type', 'name', 'weight', 'conditions', 'functions']);
     const weight = integer(data.weight ?? 1, 0, 0x7fffffff);
     let roll: Roll;
 
-    if (type === 'empty') { roll = (): Stack[] => []; } else if (type === 'loot_table') { roll = table(identifier(data.name)); } else if (type === 'item') {
+    if (type === 'empty') { roll = (): Stack[] => []; } else if (type === 'loot_table') {
+      if (data.pools !== undefined) {
+        if (data.name !== undefined) { return invalid('loot table cannot have both a name and inline pools'); }
+
+        roll = pools(requiredList(data.pools));
+      } else {
+        const path = nativeLootTablePath(data.name);
+
+        roll = path ? nativeTable(path) : table(identifier(data.name));
+      }
+    } else if (type === 'item') {
       const id = identifier(data.name);
 
       if (!ItemTypes.get(id)) { return invalid(`unknown loot item ${id}`); }

@@ -6,6 +6,25 @@ import { matchTool } from '../src/loot/tool';
 import { bonusFormula } from '../src/loot/numbers';
 import { componentReader } from '../src/loot/components';
 import { RuleIndex } from '../src/loot/rule-index';
+import { nativeLootTablePath, publishNativeLootReferences } from '../src/loot/contract';
+
+const nativeLoot = vi.hoisted(() => {
+  class NativeNode {
+    constructor(fields: Record<string, unknown> = {}) { Object.assign(this, fields); }
+  }
+  const classes = { LootItem: class extends NativeNode {}, LootTableReference: class extends NativeNode {},
+    LootTableEntry: class extends NativeNode {}, EmptyLootItem: class extends NativeNode {},
+    KilledByPlayerCondition: class extends NativeNode {}, IsBabyCondition: class extends NativeNode {},
+    RandomChanceCondition: class extends NativeNode {}, RandomChanceWithLootingCondition: class extends NativeNode {},
+    MatchToolCondition: class extends NativeNode {},
+    LootingEnchantFunction: class extends NativeNode {}, SetItemCountFunction: class extends NativeNode {},
+    SetItemNameFunction: class extends NativeNode {}, SetItemLoreFunction: class extends NativeNode {} };
+  const tables = new Map<string, unknown>();
+  const lookup = vi.fn((path: string) => tables.get(path));
+  const generate = vi.fn();
+
+  return { classes, tables, lookup, generate };
+});
 
 vi.mock('@minecraft/server', () => {
   class Stack {
@@ -39,7 +58,9 @@ vi.mock('@minecraft/server', () => {
     EntityComponentTypes: { Health: 'minecraft:health', IsBaby: 'minecraft:is_baby', IsTamed: 'minecraft:is_tamed' },
     ItemComponentTypes: { Durability: 'minecraft:durability' }, BlockComponentTypes: { Inventory: 'minecraft:inventory' },
     EnchantmentTypes: { get: (id: string): { id: string } | undefined => ['minecraft:fortune', 'minecraft:looting'].includes(id) ? { id } : undefined },
-    world: { getDay: (): number => 3, getTimeOfDay: (): number => 13000 } };
+    ...nativeLoot.classes, world: { getDay: (): number => 3, getTimeOfDay: (): number => 13000,
+      getLootTableManager: (): { getLootTable: typeof nativeLoot.lookup; generateLootFromTable: typeof nativeLoot.generate } =>
+        ({ getLootTable: nativeLoot.lookup, generateLootFromTable: nativeLoot.generate }) } };
 });
 
 const target = { source: 'entity_death', entity: 'minecraft:zombie' };
@@ -512,4 +533,65 @@ it('runs code-defined conditions and functions on explicit rolls and rejects rec
   expect(compiled.roll('example:gift', {})).toEqual([]);
   expect(compiled.roll('example:gift', { killer: 'minecraft:player' })).toMatchObject([{ typeId: 'minecraft:emerald', nameTag: 'minecraft:player' }]);
   expect(() => compiled.roll('example:cycle', {})).toThrow('cyclic loot reference tables/example:cycle');
+});
+
+it('uses the live native table and nested references with the original kill and tool context', () => {
+  const { classes, tables, lookup, generate } = nativeLoot;
+  const pool = (entries: unknown[], conditions: unknown[] = []): LootRecord => ({ entries, conditions, rolls: { min: 1, max: 1 }, bonusRolls: { min: 0, max: 0 } });
+  const item = (count: number): InstanceType<typeof classes.LootItem> => new classes.LootItem({ name: { id: 'minecraft:phantom_membrane' }, weight: 1, quality: 0, conditions: [],
+    functions: [new classes.SetItemCountFunction({ count: { min: count, max: count }, conditions: [] }),
+      new classes.LootingEnchantFunction({ count: { min: 1, max: 1 }, conditions: [] })] });
+  const reference = (path: string): InstanceType<typeof classes.LootTableReference> => new classes.LootTableReference({ path, weight: 1, quality: 0 });
+  const tool = Object.assign(new ItemStack('minecraft:diamond_sword'), {
+    getComponent: () => ({ getEnchantment: (): { level: number } => ({ level: 3 }) }),
+  });
+
+  tables.set('entities/phantom', { path: 'loot_tables/entities/phantom.json', pools: [pool([item(1)], [new classes.KilledByPlayerCondition()])] });
+  tables.set('test/parent', { path: 'loot_tables/test/parent.json', pools: [pool([reference('loot_tables/entities/phantom.json')])] });
+  tables.set('test/zero', { path: 'loot_tables/test/zero.json', pools: [pool([item(0)])] });
+  const unrestricted = { min: -0x80000000, max: 0x80000000 };
+
+  tables.set('test/tool', { path: 'loot_tables/test/tool.json', pools: [pool([item(1)], [new classes.MatchToolCondition({
+    itemName: 'minecraft:diamond_sword', count: unrestricted, durability: unrestricted, enchantments: [],
+    itemTagsAll: [], itemTagsAny: [], itemTagsNone: [],
+  })])] });
+  tables.set('test/cycle', { path: 'loot_tables/test/cycle.json', pools: [pool([reference('loot_tables/test/cycle.json')])] });
+  tables.set('test/unsupported', { path: 'loot_tables/test/unsupported.json', pools: [{ ...pool([item(1)]), tiers: {} }] });
+  lookup.mockClear();
+  generate.mockClear();
+
+  try {
+    const compiled = compileLoot([{ tables: ['parent', 'zero', 'tool', 'cycle', 'unsupported', 'missing'].map(name => ({ id: `test:${name}`, pools: [{ entries: [
+      { type: 'loot_table', name: `loot_tables/test/${name}.json` },
+    ] }] })) }]);
+
+    const direct = { tables: [{ id: 'test:published', pools: [{ entries: [{ type: 'loot_table', name: 'loot_tables/entities/phantom.json' }] }] }] };
+    const publication = publishNativeLootReferences(direct, 'test');
+    const alias = publication.tables?.[1];
+
+    expect(alias).toMatchObject({ path: 'entities/phantom', contextual: true, steps: [] });
+    expect(publication.tables?.[0]).toMatchObject({ pools: [{ entries: [{ type: 'loot_table', name: alias?.id }] }] });
+    expect(direct.tables[0].pools[0].entries[0].name).toBe('loot_tables/entities/phantom.json');
+    expect(publishNativeLootReferences(publication, 'test')).toBe(publication);
+    expect(compileLoot([publication]).roll('test:published', { killer: 'minecraft:player', tool })).toMatchObject([{ typeId: 'minecraft:phantom_membrane', amount: 4 }]);
+    lookup.mockClear();
+    expect(nativeLootTablePath('loot_tables/entities/phantom.json')).toBe('entities/phantom');
+    expect(nativeLootTablePath('loot_tables/../phantom.json')).toBeUndefined();
+    expect(nativeLootTablePath('loot_tables//phantom.json')).toBeUndefined();
+    expect(compiled.roll('test:parent', { killer: 'minecraft:zombie', tool })).toEqual([]);
+    expect(compiled.roll('test:parent', { killer: 'minecraft:player' })).toMatchObject([{ typeId: 'minecraft:phantom_membrane', amount: 1 }]);
+    expect(compiled.roll('test:parent', { killer: 'minecraft:player', tool })).toMatchObject([{ typeId: 'minecraft:phantom_membrane', amount: 4 }]);
+    expect(lookup.mock.calls).toEqual([['test/parent'], ['entities/phantom']]);
+    expect(generate).not.toHaveBeenCalled();
+    expect(compiled.roll('test:zero', { killer: 'minecraft:player', tool })).toEqual([]);
+    const authored = compileLoot([{ tables: [{ id: 'test:authored', pools: [{ entries: [{ type: 'item', name: 'minecraft:stick',
+      functions: [{ function: 'looting_enchant', count: 1, limit: 1 }] }] }] }] }]);
+
+    expect(authored.roll('test:authored', { killer: 'minecraft:player', tool })).toMatchObject([{ typeId: 'minecraft:stick', amount: 4 }]);
+    expect(compiled.roll('test:tool', {})).toEqual([]);
+    expect(compiled.roll('test:tool', { tool })).toMatchObject([{ typeId: 'minecraft:phantom_membrane', amount: 4 }]);
+    expect(() => compiled.roll('test:cycle', {})).toThrow(/cyclic native loot reference/);
+    expect(() => compiled.roll('test:unsupported', {})).toThrow(/unsupported pool/);
+    expect(() => compiled.roll('test:missing', {})).toThrow(/missing native loot table/);
+  } finally { tables.clear(); }
 });
