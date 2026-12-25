@@ -118,7 +118,7 @@
 	"devDependencies": {
 		"@bedrock-core/bds-runner": "1.0.1",
 		"@bedrock-core/builder": "1.0.0-beta.1",
-		"@changesets/changelog-github": "^0.7.0",
+		"@changesets/changelog-github": "^2.0.0",
 		"@changesets/cli": "3.0.3",
 		"@eslint/js": "*",
 		"@eslint/json": "*",
