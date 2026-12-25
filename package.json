@@ -38,7 +38,7 @@
 	"files": [
 		"src/**"
 	],
-	"packageManager": "yarn@4.9.3",
+	"packageManager": "yarn@4.19.0",
 	"workspaces": [
 		".",
 		"packages/db",
@@ -119,7 +119,7 @@
 		"@bedrock-core/bds-runner": "1.0.1",
 		"@bedrock-core/builder": "1.0.0-beta.1",
 		"@changesets/changelog-github": "^0.7.0",
-		"@changesets/cli": "3.0.3",
+		"@changesets/cli": "3.2.0",
 		"@eslint/js": "*",
 		"@eslint/json": "*",
 		"@minecraft/common": "*",

@@ -45,5 +45,5 @@
 		"typescript": "*",
 		"typescript-eslint": "*"
 	},
-	"packageManager": "yarn@4.9.4"
+	"packageManager": "yarn@4.19.0"
 }
