@@ -50,7 +50,7 @@
 	},
 	"devDependencies": {
 		"@bedrock-core/builder": "1.0.0-beta.1",
-		"@minecraft/common": "1.2.0",
+		"@minecraft/common": "1.3.0",
 		"@minecraft/server": "*",
 		"@minecraft/vanilla-data": "*",
 		"@stylistic/eslint-plugin": "*",

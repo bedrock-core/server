@@ -54,7 +54,7 @@
 		"@bedrock-core/builder-generator": "1.0.0-beta.1",
 		"@bedrock-core/bds-runner": "1.0.1",
 		"@bedrock-core/bedrock-types": "26.50.5",
-		"@minecraft/common": "1.2.0",
+		"@minecraft/common": "1.3.0",
 		"@minecraft/server": "2.10.0",
 		"@minecraft/server-gametest": "1.0.0-beta.1.26.50-stable",
 		"@minecraft/server-ui": "2.2.0",
