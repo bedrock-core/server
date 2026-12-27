@@ -50,7 +50,7 @@
 	},
 	"devDependencies": {
 		"@bedrock-core/builder": "1.0.0-beta.1",
-		"@minecraft/common": "1.2.0",
+		"@minecraft/common": "1.3.0",
 		"@minecraft/server": "*",
 		"@minecraft/vanilla-data": "*",
 		"@stylistic/eslint-plugin": "*",
@@ -62,8 +62,8 @@
 	},
 	"peerDependencies": {
 		"@bedrock-core/builder": "^1.0.0-beta.1",
-		"@minecraft/server": ">=2.9.0 || >=2.10.0-0",
-		"@minecraft/vanilla-data": "1.26.50 || 1.26.60 || 1.26.70 || 1.26.70-preview.26"
+		"@minecraft/server": "~2.11.0 || ~2.12.0 || 2.13.0-rc.1.27.0-preview.22 || 2.14.0-beta.1.27.0-preview.22",
+		"@minecraft/vanilla-data": "1.26.60 || 1.26.70 || 1.27.0-preview.22"
 	},
 	"peerDependenciesMeta": {
 		"@bedrock-core/builder": {
