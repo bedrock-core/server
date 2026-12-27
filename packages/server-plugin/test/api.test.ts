@@ -239,6 +239,54 @@ test('build emits the provider and a portable npm client with independently usab
   assert.equal(await readFile(packageFile, 'utf8'), authoredPackage);
 });
 
+test('a pack gets a client for a sibling pack\'s API and the source for its own', async (t) => {
+  const root = await mkdtemp(path.join(tmpdir(), 'bedrock-core-server-sibling-'));
+
+  t.after(() => rm(root, { force: true, recursive: true }));
+  const config = path.join(root, 'config.mts');
+
+  await cp(path.join(fixture, 'provider'), root, { recursive: true });
+  await linkRuntime(root);
+  await linkBuildTools(root);
+
+  const check = async (ownApi: string): Promise<void> => {
+    await writeFile(path.join(root, 'packs/catalog/scripts/main.ts'), `
+      import { core, registerModule } from '@bedrock-core/server-runtime';
+      import { trading } from '@fixture/trading';
+      import { catalog } from '${ownApi}';
+      import manifest from '../manifest.json';
+      core.register({ manifest, catalog: registerModule(catalog) });
+      void trading.quote({ item: 'minecraft:emerald', quantity: 1 }, async () => true);
+    `);
+    build(config);
+    const consumer = await readFile(path.join(root, 'dist/catalog/scripts/main.js'), 'utf8');
+
+    assert.match(consumer, /createApiModule\("fixture_trading"/);
+    assert.match(consumer, /defineApiModule\("@fixture\/trading\/catalog"/);
+    assert.match(consumer, /minecraft:emerald"/);
+    assert.match(consumer, /hasStock\(item\)/);
+    assert.doesNotMatch(consumer, /Trade declined/);
+    assert.match(await readFile(path.join(root, 'dist/trading/scripts/main.js'), 'utf8'), /Trade declined/);
+  };
+
+  // A publishable package, whose exports also point at the generated client.
+  await check('../api');
+
+  // A private addon package, whose exports point at the source and are imported by name.
+  await writeFile(path.join(root, 'package.json'), JSON.stringify({
+    name: '@fixture/trading', version: '1.0.0', type: 'module',
+    exports: {
+      '.': './packs/BP/api/shop.ts',
+      './values': './packs/BP/api/values.ts',
+      './types': './packs/BP/api/types.ts',
+      './manifest.json': './packs/BP/manifest.json',
+      './catalog': './packs/catalog/api.ts',
+      './catalog/manifest.json': './packs/catalog/manifest.json',
+    },
+  }));
+  await check('@fixture/trading/catalog');
+});
+
 test('builds the GameTest API projects against authored and packaged providers', async (t) => {
   const root = await mkdtemp(path.join(tmpdir(), 'bedrock-core-api-gametest-'));
 

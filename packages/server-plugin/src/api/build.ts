@@ -68,54 +68,63 @@ export async function apiHooks(api: PluginContext, outputDirectory: string): Pro
 
   const resolveApi = apiImports(api);
 
-  for (const target of ['runtime', 'build-time'] as const) {
-    const clients = new Map<string, ApiModule>();
+  // One hook per pack, so an import of this package knows which pack is asking.
+  for (const pack of api.selectedPacks) {
+    for (const target of ['runtime', 'build-time'] as const) {
+      const clients = new Map<string, ApiModule>();
 
-    rolldown.push({
-      filter: { target },
-      plugin: {
-        name: 'bedrock-core:server-api',
-        async resolveId(source) {
-          if (source.startsWith('.') || source.startsWith('#') || source.includes(':') || path.isAbsolute(source)
-            || source.startsWith('@minecraft/')) {
-            return null;
-          }
+      rolldown.push({
+        filter: { target },
+        when: candidate => candidate.id === pack.id,
+        plugin: {
+          name: 'bedrock-core:server-api',
+          async resolveId(source) {
+            if (source.startsWith('.') || source.startsWith('#') || source.includes(':') || path.isAbsolute(source)
+              || source.startsWith('@minecraft/')) {
+              return null;
+            }
 
-          if (source.startsWith('@bedrock-core/server-runtime/') || source === '@bedrock-core/server-runtime') { return null; }
+            if (source.startsWith('@bedrock-core/server-runtime/') || source === '@bedrock-core/server-runtime') { return null; }
 
-          if (typeof projectName === 'string' && (source === projectName || source.startsWith(projectName + '/'))) {
-            return null;
-          }
+            const own = typeof projectName === 'string' && (source === projectName || source.startsWith(projectName + '/'));
+            let entry: ApiModule | string | undefined;
 
-          const dependency = await resolveApi(source);
+            if (own) {
+              // A sibling pack's script runs apart from this one, so at runtime its bindings need a client.
+              // Everything else from this package is bundled from source.
+              entry = target === 'runtime'
+                ? provided?.modules.find(module => module.moduleName === source && module.uuid !== pack.uuid && hasBindings(module.shape))
+                : undefined;
+            } else {
+              entry = (await resolveApi(source))?.load(target === 'build-time');
+            }
 
-          if (!dependency) {
-            return null;
-          }
+            if (entry === undefined) {
+              return null;
+            }
 
-          const entry = dependency.load(target === 'build-time');
+            if (typeof entry === 'string') {
+              return entry;
+            }
 
-          if (typeof entry === 'string') {
-            return entry;
-          }
+            if (!Object.keys(entry.shape.members).length) {
+              this.error('Public API ' + source + ' has no executable bindings. Use an import type.');
+            }
 
-          if (!Object.keys(entry.shape.members).length) {
-            this.error('Public API ' + source + ' has no executable bindings. Use an import type.');
-          }
+            const id = importPrefix + source;
 
-          const id = importPrefix + source;
+            clients.set(id, entry);
 
-          clients.set(id, entry);
+            return id;
+          },
+          load(id) {
+            const module = clients.get(id);
 
-          return id;
+            return module ? { code: clientSource(module, file => file), moduleType: 'js' } : null;
+          },
         },
-        load(id) {
-          const module = clients.get(id);
-
-          return module ? { code: clientSource(module, file => file), moduleType: 'js' } : null;
-        },
-      },
-    });
+      });
+    }
   }
 
   return { finalize, rolldown, outputDirectory: output };
