@@ -1,5 +1,13 @@
 # @bedrock-core/server-plugin
 
+## 0.2.1
+
+### Patch Changes
+
+- [#22](https://github.com/bedrock-core/server/pull/22) [`d698c31`](https://github.com/bedrock-core/server/commit/d698c31ad37f0de9ce668bc45338afa45f5fd378) Thanks [@drav0011](https://github.com/drav0011)! - Fixed addons with several packs in one package: importing another pack's public API by the package name now gives a client for that pack. Before, its source was bundled into the importing pack, which then never heard its events or shared its state.
+- Updated dependencies []:
+  - @bedrock-core/server-runtime@0.6.1
+
 ## 0.2.0
 
 ### Minor Changes
